@@ -1,0 +1,37 @@
+{
+  "name": "shinchan-shiro-desktop-pet",
+  "version": "1.0.0",
+  "description": "小新 & 小白 摸摸头 Windows 透明悬浮桌宠（原版番剧 & 蜡笔绘本双画风 + Antigravity 联动）",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win dir"
+  },
+  "build": {
+    "appId": "com.shiro.desktop.pet",
+    "productName": "小新小白桌宠",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "assets_tv/**/*",
+      "assets_crayon/**/*"
+    ],
+    "extraResources": [
+      "agy_hook.js",
+      "run_hook.cmd"
+    ],
+    "win": {
+      "target": "dir",
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}

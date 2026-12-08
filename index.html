@@ -1,0 +1,3819 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>小新 & 小白 摸摸头桌宠（原版番剧 / 蜡笔绘本双画风）</title>
+<style>
+  :root {
+    --ink: #231f20;
+    --bg-dot: #e8e2d5;
+    --paper: #fcfaf4;
+    --menu-bg: rgba(255, 253, 247, 0.96);
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background-color: var(--paper);
+    background-image: radial-gradient(var(--bg-dot) 1.5px, transparent 1.5px);
+    background-size: 24px 24px;
+    transition: background 0.3s ease;
+  }
+
+  body.transparent-sim {
+    background-color: #d8dce3;
+    background-image:
+      linear-gradient(45deg, #eef1f5 25%, transparent 25%),
+      linear-gradient(-45deg, #eef1f5 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #eef1f5 75%),
+      linear-gradient(-45deg, transparent 75%, #eef1f5 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+  }
+
+  /* Pure transparent desktop pet mode in Electron */
+  html.electron-mode,
+  body.electron-mode {
+    background: transparent !important;
+    background-image: none !important;
+  }
+
+  body.electron-mode .preview-bar {
+    display: none !important;
+  }
+
+  body.electron-mode #pet-stage {
+    left: 50%;
+    top: 64%;
+  }
+
+  .electron-only {
+    display: none;
+  }
+
+  body.electron-mode .electron-only {
+    display: flex;
+  }
+
+  /* Preview-only top-left bar (hidden in Electron mode) */
+  .preview-bar {
+    position: fixed;
+    top: 14px;
+    left: 16px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.88);
+    border: 2px solid var(--ink);
+    box-shadow: 3px 3px 0 rgba(35, 31, 32, 0.14);
+    font-size: 13px;
+    color: var(--ink);
+    z-index: 10;
+    backdrop-filter: blur(6px);
+  }
+
+  .preview-bar button {
+    border: 1.8px solid var(--ink);
+    background: #fff4c2;
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+
+  .preview-bar button:hover {
+    background: #ffe680;
+    transform: translateY(-1px);
+  }
+
+  /* Main Draggable Pet Stage */
+  #pet-stage {
+    position: fixed;
+    left: 50%;
+    top: 54%;
+    transform: translate(-50%, -50%) scale(0.8);
+    width: 390px;
+    height: 260px;
+    z-index: 20;
+    transform-origin: center center;
+  }
+
+  #pet-stage.dragging {
+    cursor: grabbing;
+  }
+
+  /* Soft ground shadows */
+  .shadow {
+    position: absolute;
+    bottom: 12px;
+    height: 16px;
+    border-radius: 50%;
+    background: rgba(35, 31, 32, 0.13);
+    filter: blur(2px);
+    pointer-events: none;
+    transition: opacity 0.25s ease, width 0.25s ease, left 0.25s ease;
+  }
+  #shadow-shin { left: 52px; width: 122px; }
+  #shadow-shiro { left: 218px; width: 128px; }
+  #shadow-duo { left: 48px; width: 294px; opacity: 0; }
+
+  #pet-stage.sleeping #shadow-shin { left: 26px; width: 175px; }
+  #pet-stage.sleeping #shadow-shiro { left: 222px; width: 134px; }
+
+  /* Sprite Containers */
+  #duo-normal-layer {
+    position: absolute;
+    inset: 0;
+    transition: opacity 0.22s ease;
+  }
+
+  .char-wrap {
+    position: absolute;
+    bottom: 18px;
+    transform-origin: center bottom;
+    will-change: transform;
+    pointer-events: none;
+    transition: width 0.22s ease, height 0.22s ease, left 0.22s ease;
+  }
+
+  #shin-wrap {
+    left: 26px;
+    width: 172px;
+    height: 204px;
+  }
+
+  /* Sprawled flat sleeping Shin-chan needs slightly wider footprint */
+  #pet-stage.sleeping #shin-wrap {
+    left: 14px;
+    width: 202px;
+    height: 192px;
+  }
+
+  #shiro-wrap {
+    left: 204px;
+    width: 162px;
+    height: 126px;
+  }
+
+  #pet-stage.sleeping #shiro-wrap {
+    left: 218px;
+    width: 156px;
+    height: 106px;
+  }
+
+  .char-wrap img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center bottom;
+    opacity: 0;
+    pointer-events: none;
+    filter: drop-shadow(0 4px 6px rgba(35, 31, 32, 0.1));
+  }
+
+  .char-wrap img.active {
+    opacity: 1;
+  }
+
+  .eye-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0;
+    transition: opacity 0.08s linear;
+  }
+
+  .eye-overlay.active {
+    opacity: 1;
+  }
+
+  /* Idle Dual Scenes (Patting Shiro & Cardboard Box Shiro) */
+  .idle-duo-wrap {
+    position: absolute;
+    bottom: 16px;
+    transform-origin: center bottom;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s ease;
+    will-change: transform, opacity;
+  }
+
+  #idle-pat-wrap {
+    left: 44px;
+    width: 294px;
+    height: 248px;
+  }
+
+  #idle-box-wrap {
+    left: 26px;
+    width: 338px;
+    height: 206px;
+  }
+
+  #celebrate-duo-wrap {
+    left: 34px;
+    width: 322px;
+    height: 236px;
+  }
+
+  .idle-duo-wrap.active {
+    opacity: 1;
+  }
+
+  .idle-duo-wrap img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center bottom;
+    filter: drop-shadow(0 4px 6px rgba(35, 31, 32, 0.1));
+  }
+
+  #idle-pat-wrap img {
+    opacity: 0;
+  }
+
+  #idle-pat-wrap img.active {
+    opacity: 1;
+  }
+
+  /* User's Pure Chibi Tiger-Shark Cursor */
+  #user-hand {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 68px;
+    height: 62px;
+    pointer-events: none;
+    z-index: 35;
+    opacity: 0;
+    transform-origin: 55% 55%;
+    will-change: transform, opacity;
+  }
+
+  #user-hand img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 5px rgba(35, 31, 32, 0.18));
+  }
+
+  /* Held Snack Cursor during Feeding Mode */
+  #snack-cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    pointer-events: none;
+    z-index: 42;
+    opacity: 0;
+    transform-origin: center center;
+    filter: drop-shadow(0 4px 5px rgba(35, 31, 32, 0.22));
+    will-change: transform, opacity;
+  }
+
+  body.feeding-mode,
+  body.feeding-mode #pet-stage,
+  body.feeding-mode .hit-zone {
+    cursor: none !important;
+  }
+
+  /* Interactive Hit Zones */
+  .hit-zone {
+    position: absolute;
+    z-index: 30;
+  }
+
+  #shin-head-zone {
+    left: 42px;
+    top: 24px;
+    width: 136px;
+    height: 66px;
+    border-radius: 50%;
+    cursor: none;
+  }
+
+  #shin-cheek-zone {
+    left: 50px;
+    top: 88px;
+    width: 128px;
+    height: 54px;
+    border-radius: 46%;
+    cursor: none;
+    z-index: 32;
+  }
+
+  #shiro-head-zone {
+    left: 206px;
+    top: 114px;
+    width: 146px;
+    height: 66px;
+    border-radius: 50%;
+    cursor: none;
+  }
+
+  #shiro-cheek-zone {
+    left: 214px;
+    top: 178px;
+    width: 132px;
+    height: 36px;
+    border-radius: 46%;
+    cursor: none;
+    z-index: 32;
+  }
+
+  #drag-zone {
+    left: 36px;
+    bottom: 10px;
+    width: 326px;
+    height: 98px;
+    border-radius: 28px;
+    cursor: grab;
+    z-index: 26;
+  }
+
+  #drag-zone:active {
+    cursor: grabbing;
+  }
+
+  /* Speech / Reminder Bubble */
+  #speech-bubble {
+    position: absolute;
+    left: 50%;
+    top: 14px;
+    transform: translate(-50%, -100%) scale(0.82);
+    background: #ffffff;
+    border: 2.5px solid var(--ink);
+    border-radius: 18px;
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    box-shadow: 3px 3px 0 rgba(35, 31, 32, 0.15);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 40;
+  }
+
+  #speech-bubble::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -9px;
+    transform: translateX(-50%);
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-top: 9px solid var(--ink);
+  }
+
+  #speech-bubble::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    transform: translateX(-50%);
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 7px solid #ffffff;
+    z-index: 1;
+  }
+
+  #speech-bubble.show {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
+
+  /* Minimal Active Timer Pill */
+  #timer-pill {
+    position: absolute;
+    left: 50%;
+    bottom: -18px;
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.94);
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    padding: 3px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    display: none;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 2px 2px 0 rgba(35, 31, 32, 0.15);
+    cursor: pointer;
+    z-index: 35;
+  }
+
+  #timer-pill.active {
+    display: flex;
+  }
+
+  /* Antigravity Live Status Pill (only visible while AGY is active) */
+  #agy-pill {
+    position: absolute;
+    left: 50%;
+    bottom: -20px;
+    transform: translateX(-50%);
+    background: rgba(255, 253, 247, 0.95);
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink);
+    display: none;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    box-shadow: 2px 2px 0 rgba(35, 31, 32, 0.14);
+    pointer-events: none;
+    z-index: 36;
+  }
+
+  #agy-pill.active {
+    display: flex;
+  }
+
+  #agy-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #6c8cff;
+    animation: agyPulse 1.1s ease-in-out infinite;
+  }
+
+  #agy-pill.state-working #agy-dot { background: #f59e0b; }
+  #agy-pill.state-done #agy-dot { background: #22c55e; animation: none; }
+  #agy-pill.state-error #agy-dot { background: #ef4444; }
+
+  /* Feb 13 Special Hand-Drawn Gift Box */
+  #gift-box {
+    position: absolute;
+    left: 14px;
+    bottom: 16px;
+    width: 48px;
+    height: 48px;
+    display: none;
+    cursor: pointer;
+    z-index: 33;
+    transform-origin: center bottom;
+    filter: drop-shadow(0 3px 4px rgba(35, 31, 32, 0.18));
+    animation: giftBob 2.2s ease-in-out infinite;
+  }
+
+  #gift-box.active {
+    display: block;
+  }
+
+  #gift-box:hover {
+    filter: drop-shadow(0 4px 6px rgba(255, 120, 145, 0.45));
+  }
+
+  @keyframes giftBob {
+    0%, 100% { transform: translateY(0) rotate(-2deg); }
+    50% { transform: translateY(-4px) rotate(3deg); }
+  }
+
+  @keyframes agyPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.35); opacity: 0.6; }
+  }
+
+  /* Particle & Snack Layer */
+  #particle-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: visible;
+    z-index: 38;
+  }
+
+  /* Subtle Ambient Weather Layer (raindrops / snowflakes) */
+  #weather-layer {
+    position: absolute;
+    inset: -24px -16px 10px -16px;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 37;
+  }
+
+  .rain-drop {
+    position: absolute;
+    width: 2px;
+    height: 12px;
+    border-radius: 2px;
+    background: linear-gradient(to bottom, rgba(110, 175, 255, 0), rgba(95, 165, 255, 0.78));
+    animation: rainFall linear infinite;
+  }
+
+  @keyframes rainFall {
+    from { transform: translate(14px, -20px) rotate(12deg); opacity: 0; }
+    15% { opacity: 0.85; }
+    to { transform: translate(-18px, 270px) rotate(12deg); opacity: 0; }
+  }
+
+  .snow-flake {
+    position: absolute;
+    color: #ffffff;
+    font-size: 13px;
+    text-shadow: 0 0 3px rgba(120, 160, 210, 0.75);
+    animation: snowFall linear infinite;
+  }
+
+  @keyframes snowFall {
+    from { transform: translate(0, -16px) rotate(0deg); opacity: 0; }
+    15% { opacity: 0.95; }
+    to { transform: translate(-16px, 265px) rotate(180deg); opacity: 0; }
+  }
+
+  /* Storm Lightning Bolt & Brief Flash */
+  .storm-bolt {
+    position: absolute;
+    font-size: 24px;
+    top: 18px;
+    filter: drop-shadow(0 0 8px rgba(255, 224, 102, 0.95));
+    opacity: 0;
+    animation: stormBoltFlash 3.6s ease-in-out infinite;
+  }
+
+  @keyframes stormBoltFlash {
+    0%, 72%, 100% { opacity: 0; transform: scale(0.8); }
+    75% { opacity: 1; transform: scale(1.15); }
+    79% { opacity: 0.2; transform: scale(0.95); }
+    82% { opacity: 1; transform: scale(1.2); }
+    88% { opacity: 0; transform: scale(0.9); }
+  }
+
+  /* Fog / Haze Drifting Mist Bands */
+  .fog-band {
+    position: absolute;
+    height: 36px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(226, 232, 240, 0), rgba(226, 232, 240, 0.58), rgba(226, 232, 240, 0));
+    filter: blur(5px);
+    animation: fogDrift linear infinite;
+  }
+
+  @keyframes fogDrift {
+    from { transform: translateX(-120px); opacity: 0.2; }
+    50% { opacity: 0.85; }
+    to { transform: translateX(420px); opacity: 0.2; }
+  }
+
+  /* Strong Wind Streaks & Tumbling Leaves */
+  .wind-streak {
+    position: absolute;
+    height: 2.2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(148, 197, 255, 0), rgba(148, 197, 255, 0.72), rgba(255, 255, 255, 0));
+    animation: windBlow linear infinite;
+  }
+
+  .wind-leaf {
+    position: absolute;
+    font-size: 13px;
+    animation: leafBlow linear infinite;
+  }
+
+  @keyframes windBlow {
+    from { transform: translateX(-80px); opacity: 0; }
+    20% { opacity: 0.9; }
+    to { transform: translateX(440px); opacity: 0; }
+  }
+
+  @keyframes leafBlow {
+    0% { transform: translate(-30px, 0) rotate(0deg); opacity: 0; }
+    15% { opacity: 0.95; }
+    50% { transform: translate(190px, -18px) rotate(180deg); opacity: 0.95; }
+    100% { transform: translate(430px, 14px) rotate(390deg); opacity: 0; }
+  }
+
+  /* Scorching Heat Shimmer & Sweat Drops */
+  .heat-wave {
+    position: absolute;
+    font-size: 14px;
+    animation: heatRise ease-in-out infinite;
+  }
+
+  @keyframes heatRise {
+    0% { transform: translate(0, 18px) scale(0.8); opacity: 0; }
+    25% { opacity: 0.9; }
+    50% { transform: translate(6px, -22px) scale(1.05); opacity: 0.85; }
+    100% { transform: translate(-4px, -64px) scale(0.9); opacity: 0; }
+  }
+
+  /* Freezing Cold Frost Sparkles */
+  .frost-crystal {
+    position: absolute;
+    font-size: 13px;
+    color: #bae6fd;
+    text-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
+    animation: frostTwinkle ease-in-out infinite;
+  }
+
+  @keyframes frostTwinkle {
+    0%, 100% { transform: scale(0.6) rotate(0deg); opacity: 0.15; }
+    50% { transform: scale(1.15) rotate(25deg); opacity: 0.95; }
+  }
+
+  .weather-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-top: 2px;
+  }
+
+  #weather-line {
+    font-size: 11.5px;
+    color: #3d5a80;
+    cursor: pointer;
+    border-radius: 6px;
+    padding: 2px 4px;
+    margin-left: -4px;
+    transition: background 0.12s;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+  }
+
+  #weather-line:hover {
+    background: #eef4ff;
+  }
+
+  #weather-city-btn {
+    border: 1.4px solid var(--ink);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 7px;
+    padding: 1px 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  #weather-city-btn:hover {
+    background: #fff0b8;
+  }
+
+  /* Weather City Picker Card */
+  #city-card {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0.9);
+    width: 266px;
+    background: #fffdf4;
+    border: 2.5px solid var(--ink);
+    border-radius: 16px;
+    padding: 10px 12px;
+    box-shadow: 5px 5px 0 rgba(35, 31, 32, 0.2);
+    z-index: 98;
+    display: none;
+    flex-direction: column;
+    gap: 7px;
+    color: var(--ink);
+  }
+
+  #city-card.open {
+    display: flex;
+    animation: fortunePop 0.18s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+
+  .city-input-row {
+    display: flex;
+    gap: 5px;
+  }
+
+  #city-input {
+    flex: 1;
+    min-width: 0;
+    border: 1.8px solid var(--ink);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    background: #fff;
+    outline: none;
+  }
+
+  #city-input:focus {
+    background: #fffbeb;
+  }
+
+  .city-chips {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+
+  .city-chip {
+    border: 1.4px solid rgba(35, 31, 32, 0.22);
+    background: #fff;
+    border-radius: 7px;
+    padding: 3px 2px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink);
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .city-chip:hover {
+    background: #fff0b8;
+  }
+
+  .city-chip.active {
+    background: #ffda6b;
+    border-color: var(--ink);
+  }
+
+  .city-chip.auto-chip {
+    grid-column: span 4;
+    padding: 4px 6px;
+  }
+
+  #city-status {
+    font-size: 11px;
+    color: #c44545;
+    min-height: 14px;
+    display: none;
+  }
+
+  #city-status.show {
+    display: block;
+  }
+
+  .particle {
+    position: absolute;
+    font-size: 18px;
+    font-weight: 800;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+
+  .snack-item {
+    position: absolute;
+    font-size: 28px;
+    pointer-events: none;
+    z-index: 39;
+    will-change: transform, opacity;
+  }
+
+  /* Right-Click Context Menu */
+  #context-menu {
+    position: fixed;
+    width: 248px;
+    max-height: calc(100vh - 14px);
+    overflow-y: auto;
+    background: var(--menu-bg);
+    border: 2.5px solid var(--ink);
+    border-radius: 15px;
+    padding: 6px 7px;
+    box-shadow: 5px 5px 0 rgba(35, 31, 32, 0.18);
+    display: none;
+    flex-direction: column;
+    gap: 3px;
+    z-index: 100;
+    backdrop-filter: blur(8px);
+  }
+
+  #context-menu.open {
+    display: flex;
+    animation: menuPop 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes menuPop {
+    from { opacity: 0; transform: scale(0.9); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .menu-header {
+    padding: 2px 6px 5px;
+    border-bottom: 1.5px dashed #d6cfc0;
+    margin-bottom: 1px;
+    font-size: 11.5px;
+    color: #554e49;
+    line-height: 1.38;
+  }
+
+  .menu-header strong {
+    color: var(--ink);
+    font-size: 12.5px;
+  }
+
+  .menu-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+
+  .menu-grid .menu-item {
+    padding: 4px 6px;
+    font-size: 11.5px;
+    border: 1.4px solid rgba(35, 31, 32, 0.14);
+    background: rgba(255, 255, 255, 0.65);
+    border-radius: 8px;
+    gap: 2px;
+  }
+
+  .menu-grid .menu-item span:last-child {
+    font-size: 10.5px;
+    color: #7c6f64;
+    white-space: nowrap;
+  }
+
+  .menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+
+  .menu-item:hover {
+    background: #fff0b8;
+  }
+
+  #menu-quit {
+    color: #c93b3b;
+  }
+
+  #menu-quit:hover {
+    background: #ffe3e3;
+  }
+
+  .menu-sep {
+    height: 1px;
+    background: #e3dccd;
+    margin: 1px 4px;
+  }
+
+  .menu-sub {
+    display: flex;
+    gap: 5px;
+    padding: 1px 2px;
+  }
+
+  .size-btn {
+    flex: 1;
+    border: 1.6px solid var(--ink);
+    background: #fff;
+    border-radius: 7px;
+    padding: 2.5px 0;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .size-btn.active {
+    background: #ffda6b;
+  }
+
+  /* ==================== SHIRO COTTON CANDY BALL EASTER EGG ==================== */
+  #shiro-cotton-ball {
+    position: absolute;
+    left: 234px;
+    bottom: 20px;
+    width: 102px;
+    height: 102px;
+    pointer-events: none;
+    z-index: 12;
+    opacity: 0;
+    transform-origin: center center;
+    will-change: transform, opacity;
+    filter: drop-shadow(0 5px 8px rgba(35, 31, 32, 0.14));
+  }
+
+  #shiro-cotton-ball.active {
+    opacity: 1;
+  }
+
+  #shiro-cotton-ball svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* ==================== INTERACTIVE THROWABLE BALL ==================== */
+  #toy-ball {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 28px;
+    height: 28px;
+    pointer-events: none;
+    z-index: 44;
+    opacity: 0;
+    transform-origin: center center;
+    will-change: transform, opacity;
+    filter: drop-shadow(0 3px 4px rgba(35, 31, 32, 0.22));
+  }
+
+  #toy-ball.active {
+    opacity: 1;
+  }
+
+  body.ball-mode {
+    cursor: grab;
+  }
+
+  body.ball-mode.ball-aiming {
+    cursor: grabbing;
+  }
+
+  /* ==================== AFFINITY ACCESSORIES (CROWN) ==================== */
+  #shiro-crown-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 6;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  #shiro-crown-svg.active {
+    opacity: 1;
+  }
+
+  /* ==================== DAILY FORTUNE SLIP CARD ==================== */
+  #fortune-card {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) scale(0.9);
+    width: 248px;
+    background: #fffdf4;
+    border: 2.5px solid var(--ink);
+    border-radius: 16px;
+    padding: 11px 13px 10px;
+    box-shadow: 5px 5px 0 rgba(35, 31, 32, 0.2);
+    z-index: 95;
+    display: none;
+    flex-direction: column;
+    gap: 7px;
+    color: var(--ink);
+    user-select: none;
+  }
+
+  #fortune-card.open {
+    display: flex;
+    animation: fortunePop 0.2s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+
+  #fortune-card.sweet {
+    background: linear-gradient(180deg, #fff5f8 0%, #fffdf7 100%);
+    border-color: #c94a6a;
+    box-shadow: 5px 5px 0 rgba(201, 74, 106, 0.22);
+  }
+
+  @keyframes fortunePop {
+    from { opacity: 0; transform: translate(-50%, -44%) scale(0.86) rotate(-2deg); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+  }
+
+  .fortune-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1.5px dashed #dcd3c2;
+  }
+
+  #fortune-card.sweet .fortune-top {
+    border-bottom-color: #f3c1cf;
+  }
+
+  .fortune-badges {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .fortune-kind {
+    font-size: 11px;
+    font-weight: 700;
+    color: #7c6f64;
+  }
+
+  #fortune-card.sweet .fortune-kind {
+    color: #c94a6a;
+  }
+
+  .fortune-grade {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #ffe066;
+    border: 1.6px solid var(--ink);
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+
+  #fortune-card.sweet .fortune-grade {
+    background: #ffd1dc;
+    border-color: #c94a6a;
+    color: #a62b4d;
+  }
+
+  .fortune-close {
+    border: none;
+    background: transparent;
+    color: #8b7e74;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+    padding: 0 3px;
+    line-height: 1;
+  }
+
+  .fortune-close:hover {
+    color: var(--ink);
+  }
+
+  .fortune-yiji {
+    display: flex;
+    gap: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: rgba(255, 236, 179, 0.36);
+    border-radius: 9px;
+    padding: 5px 8px;
+  }
+
+  #fortune-card.sweet .fortune-yiji {
+    background: rgba(255, 209, 220, 0.35);
+  }
+
+  .fortune-yi {
+    color: #2f7d4b;
+    flex: 1;
+  }
+
+  .fortune-ji {
+    color: #c44545;
+    flex: 1;
+  }
+
+  #fortune-card.sweet .fortune-yi {
+    color: #c94a6a;
+  }
+
+  .fortune-text {
+    font-size: 12.5px;
+    line-height: 1.55;
+    font-weight: 600;
+    color: #3a312c;
+    padding: 2px 1px;
+  }
+
+  .fortune-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .fortune-btn {
+    flex: 1;
+    border: 1.8px solid var(--ink);
+    background: #fff;
+    border-radius: 9px;
+    padding: 4px 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.12s, transform 0.1s;
+  }
+
+  .fortune-btn:hover {
+    background: #fff0b8;
+  }
+
+  .fortune-btn:active {
+    transform: scale(0.96);
+  }
+
+  .fortune-btn.primary {
+    background: #ffda6b;
+  }
+
+  #fortune-card.sweet .fortune-btn.primary {
+    background: #ffd1dc;
+    border-color: #c94a6a;
+    color: #8f2442;
+  }
+</style>
+</head>
+<body>
+
+<div class="preview-bar" id="preview-bar">
+  <span>✨ <strong>试玩</strong>：摸小白趴着摇尾巴 / 闲置轮换「摸小白 &amp; 纸箱小白」/ 睡觉大字摊平</span>
+  <button id="toggle-theme-btn">切换到蜡笔绘本风 🎨</button>
+  <button id="demo-box-btn">试看纸箱 📦</button>
+  <button id="demo-sleep-btn">试看睡觉 💤</button>
+  <button id="toggle-bg-btn">透明模拟背景</button>
+</div>
+
+<div id="pet-stage">
+  <div id="speech-bubble">好乖好乖~</div>
+  <div id="weather-layer"></div>
+  <div id="particle-layer"></div>
+  <div id="timer-pill" title="点击取消计时">
+    <span id="timer-icon">🍅</span>
+    <span id="timer-text">25:00</span>
+  </div>
+  <div id="agy-pill">
+    <span id="agy-dot"></span>
+    <span id="agy-text">AGY 正在思考中...</span>
+  </div>
+
+  <!-- Soft Shadows -->
+  <div class="shadow" id="shadow-shin"></div>
+  <div class="shadow" id="shadow-shiro"></div>
+  <div class="shadow" id="shadow-duo"></div>
+
+  <!-- Dual Individual Characters (Interactive Mode & Sleep Mode) -->
+  <div id="duo-normal-layer">
+    <div class="char-wrap" id="shin-wrap">
+      <img id="shin-normal" class="active" src="assets_tv/shin_normal_eyeless.png" alt="小新" />
+      <img id="shin-happy" src="assets_tv/shin_happy.png" alt="小新开心" />
+      <img id="shin-dizzy" src="assets_tv/shin_dizzy.png" alt="小新眩晕" />
+      <img id="shin-sleep" src="assets_tv/shin_sleep.png" alt="小新大字睡觉" />
+      <svg id="shin-eye-svg" class="eye-overlay active" viewBox="0 0 322 400" preserveAspectRatio="xMidYMax meet">
+        <!-- Lv.5 Unlockable Action Kamen Mask (sits cleanly behind Shin-chan's animated eyes) -->
+        <g id="shin-action-mask" style="display:none;">
+          <path id="shin-mask-shape"
+            d="M 88 94 C 110 80, 152 84, 171 95 C 190 80, 230 74, 252 87 C 261 102, 255 129, 238 139 C 216 149, 192 142, 174 128 C 156 146, 126 156, 102 147 C 84 139, 78 112, 88 94 Z"
+            fill="#3B82F6" stroke="#231F20" stroke-width="4.2" stroke-linejoin="round" />
+          <!-- White sclera backing circles so eyes pop crisply through the mask -->
+          <circle id="shin-mask-hole-l" cx="134.2" cy="117.8" r="30.5" fill="#FFFFFF" stroke="#231F20" stroke-width="2.6" />
+          <circle id="shin-mask-hole-r" cx="209.5" cy="109.1" r="28.5" fill="#FFFFFF" stroke="#231F20" stroke-width="2.6" />
+          <!-- Center golden lightning emblem -->
+          <polygon id="shin-mask-bolt" points="174,89 167,104 174,104 169,119 181,101 174,101" fill="#FFE066" stroke="#231F20" stroke-width="1.8" stroke-linejoin="round" />
+        </g>
+        <g id="shin-eye-l-g">
+          <circle id="shin-iris-l" cx="134.2" cy="117.8" r="27.5" fill="#151314" />
+          <circle id="shin-dot-l" cx="134.2" cy="117.8" r="9.5" fill="#FFFFFF" />
+        </g>
+        <g id="shin-eye-r-g">
+          <circle id="shin-iris-r" cx="209.5" cy="109.1" r="25.5" fill="#151314" />
+          <circle id="shin-dot-r" cx="209.5" cy="109.1" r="9.0" fill="#FFFFFF" />
+        </g>
+        <!-- Open mouth overlay for waiting for snack & wavy ~ chewing -->
+        <g id="shin-open-mouth" style="display:none;">
+          <ellipse id="shin-mouth-cover" cx="214" cy="186" rx="20" ry="11" fill="#fab78c" />
+          <ellipse id="shin-mouth-hole" cx="214" cy="187" rx="10" ry="11" fill="#d96a73" stroke="#3d3232" stroke-width="2.4" />
+          <ellipse id="shin-mouth-tongue" cx="214" cy="193" rx="6" ry="3.6" fill="#ff9ea8" />
+          <path id="shin-chew-wave" d="M 198 187 Q 206 181 214 187 T 230 187" fill="none" stroke="#3d3232" stroke-width="2.8" stroke-linecap="round" style="display:none;" />
+        </g>
+      </svg>
+    </div>
+
+    <div class="char-wrap" id="shiro-wrap">
+      <img id="shiro-normal" class="active" src="assets_tv/shiro_normal_eyeless.png" alt="小白" />
+      <img id="shiro-wag1" src="assets_tv/shiro_wag1.png" alt="小白趴着摇尾巴1" />
+      <img id="shiro-wag2" src="assets_tv/shiro_wag2.png" alt="小白趴着摇尾巴2" />
+      <img id="shiro-dizzy" src="assets_tv/shiro_dizzy.png" alt="小白眩晕" />
+      <img id="shiro-sleep" src="assets_tv/shiro_sleep.png" alt="小白趴地睡觉" />
+      <svg id="shiro-eye-svg" class="eye-overlay active" viewBox="0 0 360 276" preserveAspectRatio="xMidYMax meet">
+        <circle id="shiro-dot-l" cx="95.0" cy="83.0" r="6.8" fill="#151314" />
+        <circle id="shiro-dot-r" cx="217.4" cy="83.3" r="7.0" fill="#151314" />
+        <!-- Open mouth overlay for waiting for snack & wavy ~ chewing -->
+        <g id="shiro-open-mouth" style="display:none;">
+          <ellipse id="shiro-mouth-hole" cx="150" cy="127" rx="10.5" ry="8.5" fill="#ff98a6" stroke="#3d3232" stroke-width="2.3" />
+          <path id="shiro-chew-wave" d="M 134 127 Q 142 122 150 127 T 166 127" fill="none" stroke="#3d3232" stroke-width="2.6" stroke-linecap="round" style="display:none;" />
+        </g>
+      </svg>
+      <!-- Lv.10 Unlockable Cute Golden Crown for Shiro -->
+      <svg id="shiro-crown-svg" viewBox="0 0 360 276" preserveAspectRatio="xMidYMax meet">
+        <g transform="translate(115, 2) rotate(-7 42 26)">
+          <path id="shiro-crown-body"
+            d="M 14 44 L 8 15 L 28 29 L 42 8 L 56 29 L 76 15 L 70 44 Z"
+            fill="#FFD43B" stroke="#231F20" stroke-width="4.2" stroke-linejoin="round" />
+          <rect id="shiro-crown-band" x="13" y="40" width="58" height="9" rx="4" fill="#FFC107" stroke="#231F20" stroke-width="3.6" />
+          <circle cx="42" cy="27" r="4.8" fill="#FF6B86" stroke="#231F20" stroke-width="2.2" />
+          <circle cx="24" cy="34" r="3.4" fill="#4DABF7" stroke="#231F20" stroke-width="1.8" />
+          <circle cx="60" cy="34" r="3.4" fill="#4DABF7" stroke="#231F20" stroke-width="1.8" />
+        </g>
+      </svg>
+    </div>
+
+    <!-- Shiro's Iconic Cotton Candy Ball ("わたあめ") Easter Egg -->
+    <div id="shiro-cotton-ball" aria-hidden="true">
+      <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+        <!-- Fluffy scalloped pure-white cotton ball silhouette -->
+        <path id="cotton-ball-body"
+          d="M 60 12
+             C 71 10, 81 14, 86 22
+             C 96 24, 104 33, 104 44
+             C 110 52, 110 65, 104 74
+             C 104 85, 95 95, 84 97
+             C 77 106, 65 109, 55 106
+             C 44 109, 32 104, 27 95
+             C 16 92, 10 81, 13 70
+             C 8 61, 10 48, 17 41
+             C 18 30, 27 21, 38 20
+             C 44 13, 52 10, 60 12 Z"
+          fill="#FFFFFF" stroke="#231F20" stroke-width="3.6" stroke-linejoin="round" />
+        <!-- Soft inner shading crescent for 3D puffy volume -->
+        <path d="M 24 76 C 32 95, 56 102, 78 96 C 90 93, 98 83, 100 72 C 92 84, 78 91, 60 91 C 43 91, 30 85, 24 76 Z"
+          fill="#EEF1F6" opacity="0.85" />
+        <!-- Cute anime fluff tuft curls inside -->
+        <path id="cotton-tuft-1" d="M 38 42 C 44 37, 52 38, 55 44" fill="none" stroke="#231F20" stroke-width="2.4" stroke-linecap="round" opacity="0.28" />
+        <path id="cotton-tuft-2" d="M 68 58 C 75 54, 82 58, 82 65" fill="none" stroke="#231F20" stroke-width="2.4" stroke-linecap="round" opacity="0.26" />
+        <path id="cotton-tuft-3" d="M 42 74 C 48 79, 56 78, 60 73" fill="none" stroke="#231F20" stroke-width="2.3" stroke-linecap="round" opacity="0.24" />
+        <!-- Top soft highlight -->
+        <ellipse cx="47" cy="29" rx="11" ry="5.5" transform="rotate(-18 47 29)" fill="#FFFFFF" opacity="0.95" />
+      </svg>
+    </div>
+  </div>
+
+  <!-- Idle Scene 1: Shin-chan looping left/right head-pat on Shiro (2-frame animation, no hearts) -->
+  <div class="idle-duo-wrap" id="idle-pat-wrap">
+    <img id="idle-pat-img" class="active" src="assets_tv/idle_pat_duo.png" alt="小新摸小白1" />
+    <img id="idle-pat-img-2" src="assets_tv/idle_pat_duo_2.png" alt="小新摸小白2" />
+  </div>
+
+  <!-- Idle Scene 2: Cardboard Box Shiro & Kneeling Shin-chan (Ref Image 4) -->
+  <div class="idle-duo-wrap" id="idle-box-wrap">
+    <img id="idle-box-img" src="assets_tv/idle_box_duo.png" alt="纸箱小白和小新" />
+  </div>
+
+  <!-- Celebration Scene: AGY Task Done Peace Sign & Tongue-Out Duo (3s) -->
+  <div class="idle-duo-wrap" id="celebrate-duo-wrap">
+    <img id="celebrate-duo-img" src="assets_tv/celebrate_duo.png" alt="完结撒花" />
+  </div>
+
+  <!-- User's Pure Chibi Tiger-Shark Cursor -->
+  <div id="user-hand">
+    <img id="shark-hand-img" src="assets_tv/shark_hand.png" alt="小虎鲨" />
+  </div>
+
+  <!-- Held Snack Cursor for Interactive Feeding -->
+  <div id="snack-cursor">🍪</div>
+
+  <!-- Interactive Throwable Tennis Ball -->
+  <div id="toy-ball" aria-hidden="true">
+    <svg viewBox="0 0 36 36" width="28" height="28" xmlns="http://www.w3.org/2000/svg">
+      <circle id="toy-ball-circle" cx="18" cy="18" r="15" fill="#C7F443" stroke="#231F20" stroke-width="2.8" />
+      <path d="M 8 8 C 14 14, 14 22, 8 28" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" />
+      <path d="M 28 8 C 22 14, 22 22, 28 28" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" />
+      <ellipse cx="14" cy="11" rx="4.2" ry="2.2" transform="rotate(-24 14 11)" fill="#FFFFFF" opacity="0.6" />
+    </svg>
+  </div>
+
+  <!-- Interactive Hit Zones -->
+  <div class="hit-zone" id="drag-zone"></div>
+  <div class="hit-zone" id="shin-head-zone"></div>
+  <div class="hit-zone" id="shin-cheek-zone"></div>
+  <div class="hit-zone" id="shiro-head-zone"></div>
+  <div class="hit-zone" id="shiro-cheek-zone"></div>
+
+  <!-- Feb 13 Annual Special Gift Box -->
+  <div id="gift-box" title="点开礼物盒！">
+    <svg viewBox="0 0 64 64" width="48" height="48" xmlns="http://www.w3.org/2000/svg">
+      <!-- Box body -->
+      <rect x="11" y="26" width="42" height="31" rx="5" fill="#FF8FA3" stroke="#231F20" stroke-width="3.2" />
+      <!-- Box lid -->
+      <rect x="7" y="18" width="50" height="11" rx="4" fill="#FF6B86" stroke="#231F20" stroke-width="3.2" />
+      <!-- Vertical ribbon -->
+      <rect x="27" y="18" width="10" height="39" fill="#FFE066" stroke="#231F20" stroke-width="2.8" />
+      <!-- Cute bow on top -->
+      <path d="M 32 18 C 22 6, 11 10, 17 18 C 21 21, 28 19, 32 18 Z" fill="#FFE066" stroke="#231F20" stroke-width="2.8" stroke-linejoin="round" />
+      <path d="M 32 18 C 42 6, 53 10, 47 18 C 43 21, 36 19, 32 18 Z" fill="#FFE066" stroke="#231F20" stroke-width="2.8" stroke-linejoin="round" />
+      <circle cx="32" cy="18" r="4.2" fill="#FFD43B" stroke="#231F20" stroke-width="2.6" />
+    </svg>
+  </div>
+</div>
+
+<!-- Right-Click Context Menu -->
+<div id="context-menu">
+  <div class="menu-header">
+    <div><strong>小新 &amp; 小白 摸摸头</strong></div>
+    <div id="stats-line">今日摸头：0 次 · 好感度 Lv.1</div>
+    <div class="weather-row">
+      <div id="weather-line" title="点击播报并刷新天气">🌤️ 天气获取中...</div>
+      <button id="weather-city-btn" title="切换天气地区">📍地区</button>
+    </div>
+  </div>
+  <div class="menu-grid">
+    <div class="menu-item" id="menu-feed-shin"><span>🍪 喂巧克比</span><span>+5</span></div>
+    <div class="menu-item" id="menu-feed-shiro"><span>🦴 喂小骨头</span><span>+5</span></div>
+    <div class="menu-item" id="menu-throw-ball"><span>🎾 扔小球</span><span>+5</span></div>
+    <div class="menu-item" id="menu-fortune"><span>🎋 抽签</span><span id="fortune-tag">抽一签</span></div>
+  </div>
+  <div class="menu-grid">
+    <div class="menu-item" id="menu-mask"><span>⚡ 面具</span><span id="mask-tag">🔒 Lv.5</span></div>
+    <div class="menu-item" id="menu-crown"><span>👑 皇冠</span><span id="crown-tag">🔒 Lv.10</span></div>
+  </div>
+  <div class="menu-item" id="menu-water"><span>💧 喝水提醒 (30分钟)</span><span id="water-tag">开始</span></div>
+  <div class="menu-sep"></div>
+  <div class="menu-grid">
+    <div class="menu-item" id="menu-agy-toggle"><span>🤖 AGY</span><span id="agy-tag">已开</span></div>
+    <div class="menu-item electron-only" id="menu-autostart"><span>🚀 自启</span><span id="autostart-tag">已关</span></div>
+  </div>
+  <div class="menu-grid">
+    <div class="menu-item" id="menu-theme"><span>🎨 画风</span><span id="theme-tag">原版</span></div>
+    <div class="menu-item" id="menu-sound"><span>🔊 音效</span><span id="sound-tag">已开</span></div>
+  </div>
+  <div class="menu-sub">
+    <button class="size-btn" data-scale="0.62">小</button>
+    <button class="size-btn active" data-scale="0.8">中</button>
+    <button class="size-btn" data-scale="1.05">大</button>
+  </div>
+  <div class="menu-sep electron-only"></div>
+  <div class="menu-item electron-only" id="menu-quit"><span>🚪 退出桌宠</span><span></span></div>
+</div>
+
+<!-- Daily Fortune Slip / Occasional Sweet Tip Card -->
+<div id="fortune-card" role="dialog" aria-label="今日抽签">
+  <div class="fortune-top">
+    <div class="fortune-badges">
+      <span class="fortune-kind" id="fortune-kind">🎋 今日运势</span>
+      <span class="fortune-grade" id="fortune-grade">巧克比大吉</span>
+    </div>
+    <button class="fortune-close" id="fortune-close" title="收起">✕</button>
+  </div>
+  <div class="fortune-yiji">
+    <div class="fortune-yi" id="fortune-yi">宜：吃巧克比</div>
+    <div class="fortune-ji" id="fortune-ji">忌：加班熬夜</div>
+  </div>
+  <div class="fortune-text" id="fortune-text">今天也是超级元气的一天，动感光波发射~</div>
+  <div class="fortune-actions">
+    <button class="fortune-btn primary" id="fortune-redraw">🔄 再抽一张</button>
+    <button class="fortune-btn" id="fortune-done">收起</button>
+  </div>
+</div>
+
+<!-- Weather City Picker Card -->
+<div id="city-card" role="dialog" aria-label="选择天气地区">
+  <div class="fortune-top">
+    <div class="fortune-badges">
+      <span class="fortune-kind">📍 天气地区设置</span>
+    </div>
+    <button class="fortune-close" id="city-close" title="收起">✕</button>
+  </div>
+  <div id="city-status"></div>
+  <div class="city-chips" id="city-chips">
+    <button class="city-chip auto-chip" data-city="auto">🌐 自动识别当前位置（默认）</button>
+    <button class="city-chip" data-city="北京">北京</button>
+    <button class="city-chip" data-city="上海">上海</button>
+    <button class="city-chip" data-city="广州">广州</button>
+    <button class="city-chip" data-city="深圳">深圳</button>
+    <button class="city-chip" data-city="杭州">杭州</button>
+    <button class="city-chip" data-city="成都">成都</button>
+    <button class="city-chip" data-city="武汉">武汉</button>
+    <button class="city-chip" data-city="南京">南京</button>
+    <button class="city-chip" data-city="重庆">重庆</button>
+    <button class="city-chip" data-city="西安">西安</button>
+    <button class="city-chip" data-city="长沙">长沙</button>
+    <button class="city-chip" data-city="苏州">苏州</button>
+  </div>
+  <button class="fortune-btn primary" id="city-search-btn">🔍 输入其他城市名…</button>
+</div>
+
+<script>
+(() => {
+  // ==================== STATS & STORAGE ====================
+  const STORAGE_KEY = 'shin_shiro_pet_stats_v3';
+  const _nowLocal = new Date();
+  const todayStr = `${_nowLocal.getFullYear()}-${String(_nowLocal.getMonth() + 1).padStart(2, '0')}-${String(_nowLocal.getDate()).padStart(2, '0')}`;
+  let stats = { date: todayStr, totalPats: 0, todayPats: 0, shinPats: 0, shiroPats: 0 };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved) {
+      stats = saved;
+      if (stats.date !== todayStr) {
+        stats.date = todayStr;
+        stats.todayPats = 0;
+      }
+    }
+  } catch (_) {}
+
+  function saveStats() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stats)); } catch (_) {}
+    updateStatsUI();
+  }
+
+  // ==================== WEB AUDIO CUTE SFX ====================
+  let soundEnabled = true;
+  let audioCtx = null;
+
+  function ensureAudio() {
+    if (!soundEnabled) return null;
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playSFX(type) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    if (type === 'pat') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(340 + Math.random() * 80, now);
+      osc.frequency.exponentialRampToValueAtTime(520 + Math.random() * 70, now + 0.08);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    } else if (type === 'stretch') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.1);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    } else if (type === 'pop') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(680, now + 0.13);
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    } else if (type === 'dizzy') {
+      [520, 660, 780, 960].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.055);
+        gain.gain.setValueAtTime(0.1, now + i * 0.055);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.12);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + i * 0.055);
+        osc.stop(now + i * 0.055 + 0.13);
+      });
+    } else if (type === 'munch') {
+      [0, 0.14, 0.28].forEach((offset) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(280 + Math.random() * 60, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(160, now + offset + 0.08);
+        gain.gain.setValueAtTime(0.12, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.09);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.1);
+      });
+    } else if (type === 'chime') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.11);
+        gain.gain.setValueAtTime(0.14, now + i * 0.11);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.35);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + i * 0.11);
+        osc.stop(now + i * 0.11 + 0.36);
+      });
+    } else if (type === 'boing') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(210, now);
+      osc.frequency.exponentialRampToValueAtTime(590, now + 0.11);
+      osc.frequency.exponentialRampToValueAtTime(360, now + 0.22);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.31);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.35);
+    }
+  }
+
+  // ==================== DOM REFS ====================
+  const stage = document.getElementById('pet-stage');
+  const duoNormalLayer = document.getElementById('duo-normal-layer');
+  const idlePatWrap = document.getElementById('idle-pat-wrap');
+  const idleBoxWrap = document.getElementById('idle-box-wrap');
+  const celebrateDuoWrap = document.getElementById('celebrate-duo-wrap');
+  const shadowShin = document.getElementById('shadow-shin');
+  const shadowShiro = document.getElementById('shadow-shiro');
+  const shadowDuo = document.getElementById('shadow-duo');
+
+  const shinWrap = document.getElementById('shin-wrap');
+  const shiroWrap = document.getElementById('shiro-wrap');
+  const shiroCottonBall = document.getElementById('shiro-cotton-ball');
+  const cottonBallBody = document.getElementById('cotton-ball-body');
+  const cottonTufts = [
+    document.getElementById('cotton-tuft-1'),
+    document.getElementById('cotton-tuft-2'),
+    document.getElementById('cotton-tuft-3'),
+  ];
+  const toyBall = document.getElementById('toy-ball');
+  const toyBallCircle = document.getElementById('toy-ball-circle');
+  const shinActionMask = document.getElementById('shin-action-mask');
+  const shinMaskShape = document.getElementById('shin-mask-shape');
+  const shinMaskHoleL = document.getElementById('shin-mask-hole-l');
+  const shinMaskHoleR = document.getElementById('shin-mask-hole-r');
+  const shinMaskBolt = document.getElementById('shin-mask-bolt');
+  const shiroCrownSvg = document.getElementById('shiro-crown-svg');
+  const shiroCrownBody = document.getElementById('shiro-crown-body');
+  const shiroCrownBand = document.getElementById('shiro-crown-band');
+  const maskTag = document.getElementById('mask-tag');
+  const crownTag = document.getElementById('crown-tag');
+  const userHand = document.getElementById('user-hand');
+  const snackCursor = document.getElementById('snack-cursor');
+
+  const speechBubble = document.getElementById('speech-bubble');
+  const weatherLayer = document.getElementById('weather-layer');
+  const weatherLine = document.getElementById('weather-line');
+  const particleLayer = document.getElementById('particle-layer');
+  const timerPill = document.getElementById('timer-pill');
+  const timerIcon = document.getElementById('timer-icon');
+  const timerText = document.getElementById('timer-text');
+  const agyPill = document.getElementById('agy-pill');
+  const agyText = document.getElementById('agy-text');
+  const agyTag = document.getElementById('agy-tag');
+  const autoStartTag = document.getElementById('autostart-tag');
+  let autoStartEnabled = false;
+
+  const shinSprites = {
+    normal: document.getElementById('shin-normal'),
+    happy: document.getElementById('shin-happy'),
+    dizzy: document.getElementById('shin-dizzy'),
+    sleep: document.getElementById('shin-sleep'),
+  };
+  const shiroSprites = {
+    normal: document.getElementById('shiro-normal'),
+    wag1: document.getElementById('shiro-wag1'),
+    wag2: document.getElementById('shiro-wag2'),
+    dizzy: document.getElementById('shiro-dizzy'),
+    sleep: document.getElementById('shiro-sleep'),
+  };
+
+  function setSprite(map, key) {
+    Object.keys(map).forEach((k) => {
+      map[k].classList.toggle('active', k === key);
+    });
+  }
+
+  // ==================== SPRING PHYSICS STATE ====================
+  function createChar(headCenterX, headTopY) {
+    return {
+      headCenterX,
+      headTopY,
+      squish: 0,
+      squishV: 0,
+      targetSquish: 0,
+      tilt: 0,
+      tiltV: 0,
+      targetTilt: 0,
+      pinchX: 0,
+      pinchXV: 0,
+      targetPinchX: 0,
+      pinchY: 0,
+      pinchYV: 0,
+      targetPinchY: 0,
+      happyTimer: 0,
+      dizzyTimer: 0,
+      eatTimer: 0,
+      rubEnergy: 0,
+    };
+  }
+
+  const shin = createChar(110, 34);
+  const shiro = createChar(284, 112);
+
+  let lastInteractTime = performance.now();
+  let mode = 'normal'; // 'normal' | 'idle-pat' | 'idle-box' | 'sleep'
+  let forcedDemoMode = null; // allows instant preview of 'idle-box' or 'sleep'
+  let idleCycleStart = 0;
+  let sleepZzzTimer = 0;
+
+  let activeTarget = null; // 'shin' | 'shiro' | null
+  let isHolding = false;
+  let lastUserPointerTime = 0;
+  let shiroCottonTimer = 0;
+  const SHIRO_COTTON_DURATION = 3.1;
+  let shiroClickTimes = [];
+
+  // Interactive throwable ball state
+  const ballState = {
+    phase: 'idle', // 'idle' | 'holding' | 'aiming' | 'flying' | 'caught'
+    x: 120,
+    y: 120,
+    vx: 0,
+    vy: 0,
+    rot: 0,
+    bounces: 0,
+    flightTime: 0,
+    caughtTimer: 0,
+    samples: [],
+  };
+  let shiroChaseX = 0;
+  let shiroChaseY = 0;
+
+  // Affinity level-up unlocks & accessories
+  const UNLOCKS_STORAGE_KEY = 'shin_shiro_unlocks_v1';
+  let unlocks = { maskEquipped: false, crownEquipped: false, maskAutoEquipped: false, crownAutoEquipped: false };
+  try {
+    const savedUnlocks = JSON.parse(localStorage.getItem(UNLOCKS_STORAGE_KEY) || 'null');
+    if (savedUnlocks) unlocks = { ...unlocks, ...savedUnlocks };
+  } catch (_) {}
+
+  function saveUnlocks() {
+    try { localStorage.setItem(UNLOCKS_STORAGE_KEY, JSON.stringify(unlocks)); } catch (_) {}
+  }
+
+  function getLevel(totalPats = stats.totalPats) {
+    return Math.floor(totalPats / 20) + 1;
+  }
+
+  function isUserPriority(now = performance.now()) {
+    return !!(
+      activeTarget ||
+      cheekHover ||
+      pinchTarget ||
+      isHolding ||
+      isDragging ||
+      feedingSnack ||
+      ballState.phase !== 'idle' ||
+      shiroCottonTimer > 0 ||
+      contextMenu.classList.contains('open') ||
+      fortuneCard.classList.contains('open') ||
+      cityCard.classList.contains('open') ||
+      (now - lastUserPointerTime < 1500)
+    );
+  }
+  let handX = 280, handY = 96;
+  let handTargetX = 280, handTargetY = 96;
+  let handOpacity = 0;
+  let handTilt = 0;
+  let lastMouseX = 0;
+  let lastRubSoundTime = 0;
+  let lastRubEffectTime = 0;
+  let cursorScreenX = window.innerWidth / 2;
+  let cursorScreenY = window.innerHeight / 2;
+
+  // ==================== BUBBLE & PARTICLES ====================
+  let bubbleTimeout = null;
+  function showBubble(text, duration = 2200) {
+    speechBubble.textContent = text;
+    speechBubble.classList.add('show');
+    clearTimeout(bubbleTimeout);
+    bubbleTimeout = setTimeout(() => speechBubble.classList.remove('show'), duration);
+  }
+
+  const particles = [];
+  function spawnParticle(x, y, symbol, color = '#ffb703', vxRange = 1.4, vy = -1.5) {
+    const el = document.createElement('div');
+    el.className = 'particle';
+    el.textContent = symbol;
+    el.style.color = color;
+    particleLayer.appendChild(el);
+    particles.push({
+      el,
+      x,
+      y,
+      vx: (Math.random() - 0.5) * vxRange,
+      vy: vy - Math.random() * 0.7,
+      life: 1.0,
+      scale: 0.75 + Math.random() * 0.4,
+      rot: (Math.random() - 0.5) * 24,
+    });
+  }
+
+  function updateParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= 0.022;
+      if (p.life <= 0) {
+        p.el.remove();
+        particles.splice(i, 1);
+      } else {
+        p.el.style.opacity = Math.min(1, p.life * 1.4);
+        p.el.style.transform = `translate(${p.x}px, ${p.y}px) scale(${p.scale * (0.7 + p.life * 0.4)}) rotate(${p.rot}deg)`;
+      }
+    }
+  }
+
+  function wakeUp(who) {
+    forcedDemoMode = null;
+    lastInteractTime = performance.now();
+    lastUserPointerTime = lastInteractTime;
+    if (mode === 'sleep') {
+      mode = 'normal';
+      showBubble(who === 'shin' ? '唔？要摸摸头吗嘿嘿~' : '汪！醒来啦~', 1800);
+    } else if (mode === 'idle-pat' || mode === 'idle-box') {
+      mode = 'normal';
+    }
+  }
+
+  function celebrateLevelUp(newLv) {
+    if (newLv >= 5 && !unlocks.maskAutoEquipped) {
+      unlocks.maskAutoEquipped = true;
+      unlocks.maskEquipped = true;
+      saveUnlocks();
+    }
+    if (newLv >= 10 && !unlocks.crownAutoEquipped) {
+      unlocks.crownAutoEquipped = true;
+      unlocks.crownEquipped = true;
+      saveUnlocks();
+    }
+    updateMenuLabels();
+    shin.happyTimer = 3.2;
+    shiro.happyTimer = 3.2;
+    shin.squishV = -0.15;
+    shiro.squishV = -0.15;
+    playSFX('chime');
+    for (let i = 0; i < 9; i++) {
+      spawnParticle(
+        70 + Math.random() * 250,
+        42 + Math.random() * 55,
+        i % 3 === 0 ? '🎉' : (i % 3 === 1 ? '⭐' : '✨'),
+        i % 2 === 0 ? '#ffb703' : '#ff6b93',
+        2.8,
+        -2.2
+      );
+    }
+    if (newLv === 3) {
+      showBubble('✨ 好感度升到 Lv.3 啦！小新和小白已经超黏你了~', 3600);
+    } else if (newLv === 5) {
+      showBubble('⚡ Lv.5 达成！解锁小新【动感超人小面具】！动感光波~', 4400);
+    } else if (newLv === 10) {
+      showBubble('👑 Lv.10 满级亲密！解锁小白【小皇冠】！每天都要贴贴~ 💖', 4800);
+    } else {
+      showBubble(`🎉 好感度升到 Lv.${newLv} 啦！今天也超喜欢你~ ✨`, 3000);
+    }
+  }
+
+  function registerPat(who, weight = 1) {
+    wakeUp(who);
+    const prevLv = getLevel(stats.totalPats);
+    stats.todayPats += weight;
+    stats.totalPats += weight;
+    if (who === 'shin') stats.shinPats += weight;
+    else stats.shiroPats += weight;
+    saveStats();
+    const newLv = getLevel(stats.totalPats);
+    if (newLv > prevLv) {
+      celebrateLevelUp(newLv);
+    }
+  }
+
+  // ==================== EASTER EGG 1: SHIRO COTTON CANDY BALL ====================
+  function triggerCottonCandy() {
+    if (shiroCottonTimer > 0) return;
+    wakeUp('shiro');
+    forcedDemoMode = null;
+    mode = 'normal';
+    isHolding = false;
+    pinchTarget = null;
+    activeTarget = null;
+    shiro.targetSquish = 0;
+    shiro.targetTilt = 0;
+    shiro.targetPinchX = 0;
+    shiro.targetPinchY = 0;
+    shiro.dizzyTimer = 0;
+
+    shiroCottonTimer = SHIRO_COTTON_DURATION;
+    shin.happyTimer = SHIRO_COTTON_DURATION + 0.3;
+    shin.squishV = -0.15;
+    playSFX('boing');
+    showBubble('小白，棉花糖！☁️✨', 3000);
+    for (let i = 0; i < 7; i++) {
+      spawnParticle(
+        262 + (Math.random() - 0.5) * 66,
+        155 + (Math.random() - 0.5) * 40,
+        i % 2 === 0 ? '☁️' : '✨',
+        '#ffffff',
+        2.6,
+        -1.9
+      );
+    }
+  }
+
+  function registerShiroTripleClick() {
+    const now = performance.now();
+    shiroClickTimes.push(now);
+    shiroClickTimes = shiroClickTimes.filter((t) => now - t < 950);
+    if (shiroClickTimes.length >= 3) {
+      shiroClickTimes = [];
+      triggerCottonCandy();
+      return true;
+    }
+    return false;
+  }
+
+  // ==================== INTERACTION: HEAD PATTING ====================
+  function stageCoords(e) {
+    const rect = stage.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * 390,
+      y: ((e.clientY - rect.top) / rect.height) * 260,
+    };
+  }
+
+  function bindHeadZone(el, who, char) {
+    el.addEventListener('pointerenter', (e) => {
+      activeTarget = who;
+      const pt = stageCoords(e);
+      handX = pt.x - 34;
+      handY = pt.y - 31;
+      handTargetX = pt.x - 34;
+      handTargetY = pt.y - 31;
+      lastMouseX = e.clientX;
+      wakeUp(who);
+      // Immediately react happily on hover without needing any click!
+      char.happyTimer = 0.9;
+      char.targetSquish = 0.08;
+    });
+
+    el.addEventListener('pointermove', (e) => {
+      if (isDragging) return;
+      activeTarget = who;
+      const pt = stageCoords(e);
+      const dx = e.clientX - lastMouseX;
+      lastMouseX = e.clientX;
+      const speed = Math.abs(dx);
+
+      handTargetX = pt.x - 34;
+      handTargetY = pt.y - 31 + (isHolding ? 5 : 0);
+      handTilt = Math.max(-18, Math.min(18, dx * 0.9));
+
+      // Gentle hover/move keeps happy patting alive with zero clicking
+      forcedDemoMode = null;
+      lastInteractTime = performance.now();
+      char.happyTimer = Math.max(char.happyTimer, 0.75);
+
+      if (speed > 0.8) {
+        char.targetSquish = Math.min(0.20, (isHolding ? 0.20 : 0.08) + speed * 0.0032);
+        char.targetTilt = Math.max(-7, Math.min(7, dx * 0.25));
+        char.happyTimer = 0.95;
+
+        // Balanced dizzy buildup: gentle patting won't trigger, ~2s continuous fast rubbing triggers dizzy!
+        if (speed > 4) {
+          const gain = Math.min(4.8, speed * 0.22);
+          char.rubEnergy = Math.min(200, char.rubEnergy + gain);
+        }
+
+        const now = performance.now();
+        if (now - lastRubEffectTime > 210) {
+          lastRubEffectTime = now;
+          const syms = who === 'shin' ? ['♪', '✨'] : ['🐾', '✨'];
+          spawnParticle(
+            char.headCenterX - 8 + (Math.random() - 0.5) * 44,
+            char.headTopY - 6,
+            syms[Math.floor(Math.random() * syms.length)],
+            '#ffb703'
+          );
+          registerPat(who, 1);
+        }
+        if (now - lastRubSoundTime > 230) {
+          lastRubSoundTime = now;
+          playSFX('pat');
+        }
+
+        // Rapid-Rub Dizzy Easter Egg (requires ~2s sustained fast rubbing)
+        if (char.rubEnergy > 155 && char.dizzyTimer <= 0) {
+          char.dizzyTimer = 2.8;
+          char.rubEnergy = 0;
+          char.squishV -= 0.12;
+          playSFX('dizzy');
+          for (let i = 0; i < 5; i++) {
+            spawnParticle(
+              char.headCenterX + (Math.random() - 0.5) * 55,
+              char.headTopY - 12,
+              i % 2 === 0 ? '★' : '💫',
+              '#ffb800',
+              2.5,
+              -2.1
+            );
+          }
+          showBubble(
+            who === 'shin' ? '哇哈哈搓晕啦！动感光波~' : '呜哇变身棉花糖陀螺啦！',
+            2400
+          );
+        }
+      }
+    });
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      if (feedingSnack || ballState.phase === 'holding' || ballState.phase === 'aiming') return;
+      e.stopPropagation();
+      if (who === 'shiro' && registerShiroTripleClick()) return;
+      activeTarget = who;
+      isHolding = true;
+      char.targetSquish = 0.24;
+      char.squishV += 0.08;
+      char.happyTimer = 1.1;
+      const pt = stageCoords(e);
+      handTargetX = pt.x - 34;
+      handTargetY = pt.y - 25;
+      playSFX('pat');
+      registerPat(who, 1);
+      spawnParticle(char.headCenterX - 6, char.headTopY - 8, '✨', '#ffb703');
+    });
+
+    el.addEventListener('pointerleave', () => {
+      if (!isHolding && activeTarget === who) {
+        activeTarget = null;
+        char.targetSquish = 0;
+        char.targetTilt = 0;
+      }
+    });
+  }
+
+  bindHeadZone(document.getElementById('shin-head-zone'), 'shin', shin);
+  bindHeadZone(document.getElementById('shiro-head-zone'), 'shiro', shiro);
+
+  // ==================== INTERACTION: CHEEK PINCH & STRETCH ====================
+  let pinchTarget = null; // 'shin' | 'shiro' | null
+  let cheekHover = null;  // 'shin' | 'shiro' | null
+  let pinchStartX = 0, pinchStartY = 0;
+
+  function bindCheekZone(el, who, char) {
+    el.addEventListener('pointerenter', (e) => {
+      cheekHover = who;
+      const pt = stageCoords(e);
+      handX = pt.x - 34;
+      handY = pt.y - 31;
+      handTargetX = pt.x - 34;
+      handTargetY = pt.y - 31;
+    });
+
+    el.addEventListener('pointermove', (e) => {
+      cheekHover = who;
+      const pt = stageCoords(e);
+      handTargetX = pt.x - 34;
+      handTargetY = pt.y - 31;
+    });
+
+    el.addEventListener('pointerleave', () => {
+      if (cheekHover === who) cheekHover = null;
+    });
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      if (feedingSnack || ballState.phase === 'holding' || ballState.phase === 'aiming') return;
+      e.stopPropagation();
+      if (who === 'shiro' && registerShiroTripleClick()) return;
+      wakeUp(who);
+      pinchTarget = who;
+      cheekHover = who;
+      pinchStartX = e.clientX;
+      pinchStartY = e.clientY;
+      const pt = stageCoords(e);
+      handTargetX = pt.x - 34;
+      handTargetY = pt.y - 31;
+      char.happyTimer = 1.2;
+      playSFX('stretch');
+      if (window.electronPet) window.electronPet.setIgnoreMouse(false);
+    });
+  }
+
+  bindCheekZone(document.getElementById('shin-cheek-zone'), 'shin', shin);
+  bindCheekZone(document.getElementById('shiro-cheek-zone'), 'shiro', shiro);
+
+  window.addEventListener('pointerup', () => {
+    if (pinchTarget) {
+      const who = pinchTarget;
+      const c = who === 'shin' ? shin : shiro;
+      document.getElementById(who === 'shin' ? 'shin-cheek-zone' : 'shiro-cheek-zone').classList.remove('pinching');
+      const pulled = Math.hypot(c.targetPinchX, c.targetPinchY);
+      c.targetPinchX = 0;
+      c.targetPinchY = 0;
+      c.pinchXV = -c.pinchX * 8;
+      c.pinchYV = -c.pinchY * 8;
+      c.squishV = -0.11;
+      pinchTarget = null;
+      playSFX('pop');
+      registerPat(who, 1);
+      if (pulled > 14) {
+        const lines = who === 'shin'
+          ? ['唔~别扯我的小脸蛋~', '哎呀脸被捏扁啦嘿嘿~', '好软好Q弹~']
+          : ['汪呜~棉花糖拉丝啦~', '软绵绵的脸蛋被捏住啦~'];
+        showBubble(lines[Math.floor(Math.random() * lines.length)], 2000);
+        spawnParticle(c.headCenterX, c.headTopY + 12, '✨', '#ff85a2', 2.0, -1.8);
+      }
+    }
+    if (isHolding) {
+      isHolding = false;
+      const target = activeTarget === 'shin' ? shin : shiro;
+      if (target) {
+        target.targetSquish = 0;
+        target.squishV = -0.14;
+        playSFX('pop');
+        spawnParticle(target.headCenterX - 16, target.headTopY - 12, '✨', '#ffb703', 2.0, -1.9);
+        spawnParticle(target.headCenterX + 16, target.headTopY - 12, '♪', '#ff7a90', 2.0, -1.9);
+      }
+      activeTarget = null;
+    }
+    if (isDragging) {
+      isDragging = false;
+      stage.classList.remove('dragging');
+      if (window.electronPet) window.electronPet.endDrag();
+    }
+  });
+
+  // ==================== DRAG STAGE ====================
+  let isDragging = false;
+  let dragOffsetX = 0, dragOffsetY = 0;
+  let currentScale = 0.8;
+  try {
+    const savedScale = parseFloat(localStorage.getItem('shin_shiro_scale'));
+    if (!Number.isNaN(savedScale) && savedScale >= 0.45 && savedScale <= 1.22) {
+      currentScale = savedScale;
+    }
+  } catch (_) {}
+
+  function applyScale(scale) {
+    currentScale = Math.max(0.45, Math.min(1.22, Math.round(scale * 100) / 100));
+    stage.style.transform = `translate(-50%, -50%) scale(${currentScale})`;
+    try { localStorage.setItem('shin_shiro_scale', String(currentScale)); } catch (_) {}
+    document.querySelectorAll('.size-btn').forEach((b) => {
+      b.classList.toggle('active', Math.abs(parseFloat(b.dataset.scale) - currentScale) < 0.03);
+    });
+  }
+
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.05 : -0.05;
+    applyScale(currentScale + delta);
+  }, { passive: false });
+
+  document.getElementById('drag-zone').addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    if (feedingSnack || ballState.phase === 'holding' || ballState.phase === 'aiming') return;
+    isDragging = true;
+    stage.classList.add('dragging');
+    forcedDemoMode = null;
+    lastInteractTime = performance.now();
+    if (window.electronPet) {
+      window.electronPet.startDrag();
+    } else {
+      const rect = stage.getBoundingClientRect();
+      dragOffsetX = e.clientX - (rect.left + rect.width / 2);
+      dragOffsetY = e.clientY - (rect.top + rect.height / 2);
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    cursorScreenX = e.clientX;
+    cursorScreenY = e.clientY;
+    if (pinchTarget) {
+      const c = pinchTarget === 'shin' ? shin : shiro;
+      const dx = Math.max(-44, Math.min(44, e.clientX - pinchStartX));
+      const dy = Math.max(-32, Math.min(32, e.clientY - pinchStartY));
+      c.targetPinchX = dx;
+      c.targetPinchY = dy;
+      c.happyTimer = 0.9;
+      lastInteractTime = performance.now();
+      const pt = stageCoords(e);
+      handTargetX = pt.x - 34;
+      handTargetY = pt.y - 31;
+      handTilt = Math.max(-20, Math.min(20, dx * 0.45));
+    }
+    if (isDragging && !window.electronPet) {
+      stage.style.left = `${e.clientX - dragOffsetX}px`;
+      stage.style.top = `${e.clientY - dragOffsetY}px`;
+    }
+  });
+
+  // ==================== INTERACTIVE HAND-FEEDING SNACKS ====================
+  let feedingSnack = null; // 'shin' | 'shiro' | null
+  let snackX = 180, snackY = 120;
+
+  function startFeeding(who) {
+    wakeUp(who);
+    feedingSnack = who;
+    snackCursor.textContent = who === 'shin' ? '🍪' : '🦴';
+    snackCursor.style.opacity = '1';
+    document.body.classList.add('feeding-mode');
+    showBubble(who === 'shin' ? '拿巧克比到我嘴边点一下呀~' : '拿小骨头到小白嘴边点一下~', 2800);
+    if (window.electronPet) window.electronPet.setIgnoreMouse(false);
+  }
+
+  function cancelFeeding() {
+    if (!feedingSnack) return;
+    feedingSnack = null;
+    snackCursor.style.opacity = '0';
+    document.body.classList.remove('feeding-mode');
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      cancelFeeding();
+      cancelBallPlay();
+      closeCityCard();
+    }
+  });
+
+  // ==================== INTERACTIVE THROWABLE BALL & SHIRO FETCH ====================
+  function startBallPlay() {
+    cancelFeeding();
+    closeFortuneCard();
+    closeCityCard();
+    wakeUp('shiro');
+    forcedDemoMode = null;
+    mode = 'normal';
+    shiroCottonTimer = 0;
+    ballState.phase = 'holding';
+    ballState.x = 120;
+    ballState.y = 110;
+    ballState.vx = 0;
+    ballState.vy = 0;
+    ballState.rot = 0;
+    ballState.bounces = 0;
+    ballState.flightTime = 0;
+    ballState.samples = [];
+    toyBall.classList.add('active');
+    toyBall.style.transform = `translate(${(ballState.x - 14).toFixed(1)}px, ${(ballState.y - 14).toFixed(1)}px)`;
+    document.body.classList.add('ball-mode');
+    document.body.classList.remove('ball-aiming');
+    showBubble('按住左键甩出小球，小白会去接哦~ 🎾', 2800);
+    if (window.electronPet) window.electronPet.setIgnoreMouse(false);
+  }
+
+  function cancelBallPlay() {
+    if (ballState.phase !== 'holding' && ballState.phase !== 'aiming') return;
+    ballState.phase = 'idle';
+    ballState.samples = [];
+    toyBall.classList.remove('active');
+    document.body.classList.remove('ball-mode', 'ball-aiming');
+  }
+
+  function launchBallFromSamples() {
+    const now = performance.now();
+    const recent = ballState.samples.filter((s) => now - s.t <= 110);
+    let vx = 0, vy = 0;
+    if (recent.length >= 2) {
+      const first = recent[0];
+      const last = recent[recent.length - 1];
+      const dtSec = Math.max(0.016, (last.t - first.t) / 1000);
+      vx = ((last.x - first.x) / dtSec) * 0.62;
+      vy = ((last.y - first.y) / dtSec) * 0.62;
+    }
+    const speed = Math.hypot(vx, vy);
+    if (speed < 95) {
+      // Friendly arc toward Shiro if user just clicked without a fast flick
+      vx = Math.max(-240, Math.min(260, (270 - ballState.x) * 1.35 + (Math.random() - 0.5) * 60));
+      vy = -270;
+    } else {
+      const maxSpd = 540;
+      if (speed > maxSpd) {
+        vx = (vx / speed) * maxSpd;
+        vy = (vy / speed) * maxSpd;
+      }
+      vy = Math.min(vy, -110);
+    }
+    ballState.vx = vx;
+    ballState.vy = vy;
+    ballState.bounces = 0;
+    ballState.flightTime = 0;
+    ballState.phase = 'flying';
+    ballState.samples = [];
+    document.body.classList.remove('ball-mode', 'ball-aiming');
+    playSFX('stretch');
+  }
+
+  window.addEventListener('pointermove', (e) => {
+    if (ballState.phase === 'holding' || ballState.phase === 'aiming') {
+      const pt = stageCoords(e);
+      ballState.x = Math.max(16, Math.min(374, pt.x));
+      ballState.y = Math.max(16, Math.min(234, pt.y));
+      if (ballState.phase === 'aiming') {
+        const now = performance.now();
+        ballState.samples.push({ x: ballState.x, y: ballState.y, t: now });
+        if (ballState.samples.length > 10) ballState.samples.shift();
+      }
+    }
+  });
+
+  window.addEventListener('pointerdown', (e) => {
+    if (ballState.phase !== 'holding') return;
+    if (e.target instanceof Node && contextMenu.contains(e.target)) return;
+    if (e.button === 2) {
+      e.preventDefault();
+      cancelBallPlay();
+      return;
+    }
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const pt = stageCoords(e);
+    ballState.x = Math.max(16, Math.min(374, pt.x));
+    ballState.y = Math.max(16, Math.min(234, pt.y));
+    ballState.phase = 'aiming';
+    ballState.samples = [{ x: ballState.x, y: ballState.y, t: performance.now() }];
+    document.body.classList.add('ball-aiming');
+  }, true);
+
+  window.addEventListener('pointerup', () => {
+    if (ballState.phase === 'aiming') {
+      launchBallFromSamples();
+    }
+  }, true);
+
+  window.addEventListener('pointermove', (e) => {
+    if (feedingSnack) {
+      const pt = stageCoords(e);
+      snackX = pt.x - 22;
+      snackY = pt.y - 22;
+      snackCursor.style.transform = `translate(${snackX.toFixed(1)}px, ${snackY.toFixed(1)}px) rotate(${(Math.sin(performance.now() * 0.01) * 10).toFixed(1)}deg)`;
+    }
+  });
+
+  stage.addEventListener('pointerdown', (e) => {
+    if (!feedingSnack) return;
+    if (e.button === 2) {
+      cancelFeeding();
+      return;
+    }
+    if (e.button !== 0) return;
+    e.stopPropagation();
+
+    const pt = stageCoords(e);
+    const shinMouth = { x: 118, y: 122 };
+    const shiroMouth = { x: 274, y: 162 };
+    const dShin = Math.hypot(pt.x - shinMouth.x, pt.y - shinMouth.y);
+    const dShiro = Math.hypot(pt.x - shiroMouth.x, pt.y - shiroMouth.y);
+
+    let eater = null;
+    if (dShin < 92 && dShin <= dShiro) eater = 'shin';
+    else if (dShiro < 92) eater = 'shiro';
+
+    if (eater) {
+      const snackType = feedingSnack;
+      const target = eater === 'shin' ? shin : shiro;
+      cancelFeeding();
+      target.eatTimer = 1.7;
+      target.happyTimer = 2.2;
+      playSFX('munch');
+      registerPat(eater, 5);
+      if (eater === 'shin') {
+        showBubble(snackType === 'shin' ? '巧克比！最好吃啦~' : '呜哇小骨头也尝一口哈哈~', 2200);
+      } else {
+        showBubble(snackType === 'shiro' ? '咔嚓咔嚓！最喜欢小骨头啦~' : '汪！巧克比也好香~', 2200);
+      }
+      for (let i = 0; i < 4; i++) {
+        spawnParticle(target.headCenterX + (Math.random() - 0.5) * 36, target.headTopY, '✨', '#ffb703');
+      }
+    } else {
+      showBubble('再靠近一点嘴边点左键哦~', 1400);
+    }
+  }, true);
+
+  function feedSnack(who) {
+    startFeeding(who);
+  }
+
+  // ==================== POMODORO & WATER REMINDER ====================
+  let activeTimer = null;
+  let timerRemaining = 0;
+  let timerKind = null;
+
+  function startTimer(kind, seconds) {
+    stopTimer();
+    timerKind = kind;
+    timerRemaining = seconds;
+    timerIcon.textContent = kind === 'pomo' ? '🍅' : '💧';
+    timerPill.classList.add('active');
+    updateTimerDisplay();
+    showBubble(kind === 'pomo' ? '专注模式开启，我们陪你哦！' : '定好啦，到时候提醒你喝水~', 2200);
+
+    activeTimer = setInterval(() => {
+      timerRemaining--;
+      updateTimerDisplay();
+      if (timerRemaining <= 0) {
+        const finished = timerKind;
+        stopTimer();
+        playSFX('chime');
+        wakeUp('shin');
+        shin.squishV = -0.15;
+        shiro.squishV = -0.15;
+        shin.happyTimer = 3.5;
+        shiro.happyTimer = 3.5;
+        for (let i = 0; i < 6; i++) {
+          spawnParticle(80 + Math.random() * 220, 70, finished === 'pomo' ? '🎉' : '💧', '#38b6ff', 2.4, -2.0);
+        }
+        showBubble(
+          finished === 'pomo' ? '🍅 番茄钟完成！休息一下摸摸我们吧~' : '💧 该喝水啦！咕噜咕噜~',
+          5000
+        );
+      }
+    }, 1000);
+    updateMenuLabels();
+  }
+
+  function stopTimer() {
+    if (activeTimer) clearInterval(activeTimer);
+    activeTimer = null;
+    timerKind = null;
+    timerPill.classList.remove('active');
+    updateMenuLabels();
+  }
+
+  function updateTimerDisplay() {
+    const m = Math.floor(timerRemaining / 60);
+    const s = timerRemaining % 60;
+    timerText.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  timerPill.addEventListener('click', () => {
+    stopTimer();
+    showBubble('计时已取消~', 1400);
+  });
+
+  // ==================== LIVE WEATHER & AMBIENT EFFECTS ====================
+  let currentWeather = null;
+  let weatherGreeted = false;
+
+  function renderWeatherEffects(kind) {
+    weatherLayer.innerHTML = '';
+    if (kind === 'rain' || kind === 'storm') {
+      const count = kind === 'storm' ? 22 : 14;
+      for (let i = 0; i < count; i++) {
+        const d = document.createElement('div');
+        d.className = 'rain-drop';
+        d.style.left = `${Math.random() * 100}%`;
+        d.style.animationDuration = `${(kind === 'storm' ? 0.55 : 0.75) + Math.random() * 0.4}s`;
+        d.style.animationDelay = `${-Math.random() * 1.2}s`;
+        weatherLayer.appendChild(d);
+      }
+      if (kind === 'storm') {
+        [18, 68].forEach((leftPct, idx) => {
+          const bolt = document.createElement('div');
+          bolt.className = 'storm-bolt';
+          bolt.textContent = '⚡';
+          bolt.style.left = `${leftPct}%`;
+          bolt.style.animationDelay = `${idx * 1.7}s`;
+          weatherLayer.appendChild(bolt);
+        });
+      }
+    } else if (kind === 'snow') {
+      for (let i = 0; i < 14; i++) {
+        const s = document.createElement('div');
+        s.className = 'snow-flake';
+        s.textContent = '❄';
+        s.style.left = `${Math.random() * 100}%`;
+        s.style.fontSize = `${10 + Math.random() * 6}px`;
+        s.style.animationDuration = `${3.0 + Math.random() * 2.0}s`;
+        s.style.animationDelay = `${-Math.random() * 4}s`;
+        weatherLayer.appendChild(s);
+      }
+    } else if (kind === 'fog') {
+      [22, 48, 72, 86].forEach((topPct, i) => {
+        const b = document.createElement('div');
+        b.className = 'fog-band';
+        b.style.top = `${topPct}%`;
+        b.style.width = `${130 + i * 24}px`;
+        b.style.animationDuration = `${6.5 + i * 1.6}s`;
+        b.style.animationDelay = `${-i * 2.1}s`;
+        weatherLayer.appendChild(b);
+      });
+    } else if (kind === 'wind') {
+      for (let i = 0; i < 8; i++) {
+        const w = document.createElement('div');
+        w.className = 'wind-streak';
+        w.style.top = `${14 + Math.random() * 76}%`;
+        w.style.width = `${48 + Math.random() * 52}px`;
+        w.style.animationDuration = `${0.9 + Math.random() * 0.6}s`;
+        w.style.animationDelay = `${-Math.random() * 1.4}s`;
+        weatherLayer.appendChild(w);
+      }
+      for (let i = 0; i < 5; i++) {
+        const leaf = document.createElement('div');
+        leaf.className = 'wind-leaf';
+        leaf.textContent = i % 2 === 0 ? '🍃' : '🍂';
+        leaf.style.top = `${20 + Math.random() * 62}%`;
+        leaf.style.animationDuration = `${1.9 + Math.random() * 0.9}s`;
+        leaf.style.animationDelay = `${-Math.random() * 2.2}s`;
+        weatherLayer.appendChild(leaf);
+      }
+    } else if (kind === 'hot') {
+      for (let i = 0; i < 8; i++) {
+        const h = document.createElement('div');
+        h.className = 'heat-wave';
+        h.textContent = i % 3 === 0 ? '☀️' : (i % 3 === 1 ? '🔥' : '💦');
+        h.style.left = `${10 + Math.random() * 80}%`;
+        h.style.top = `${36 + Math.random() * 48}%`;
+        h.style.animationDuration = `${2.0 + Math.random() * 1.2}s`;
+        h.style.animationDelay = `${-Math.random() * 2.5}s`;
+        weatherLayer.appendChild(h);
+      }
+    } else if (kind === 'cold') {
+      for (let i = 0; i < 12; i++) {
+        const c = document.createElement('div');
+        c.className = 'frost-crystal';
+        c.textContent = i % 3 === 0 ? '🧊' : '✦';
+        c.style.left = `${8 + Math.random() * 84}%`;
+        c.style.top = `${12 + Math.random() * 76}%`;
+        c.style.animationDuration = `${1.8 + Math.random() * 1.4}s`;
+        c.style.animationDelay = `${-Math.random() * 2.4}s`;
+        weatherLayer.appendChild(c);
+      }
+    }
+  }
+
+  function buildWeatherTip(w) {
+    const cityPrefix = w.city ? `${w.city} ` : '';
+    if (w.kind === 'rain') return `${w.icon} ${cityPrefix}${w.temp}°C 下雨啦，出门记得带伞~ ☔`;
+    if (w.kind === 'storm') return `${w.icon} ${cityPrefix}${w.temp}°C 打雷啦，快躲进被窝和小白一起~ ⚡`;
+    if (w.kind === 'snow') return `${w.icon} ${cityPrefix}${w.temp}°C 下雪啦！小白要藏进雪里啦~ ❄️`;
+    if (w.kind === 'fog') return `${w.icon} ${cityPrefix}${w.temp}°C 起大雾啦，出门看路小心哦~ 🌫️`;
+    if (w.kind === 'wind') return `${w.icon} ${cityPrefix}${w.temp}°C 刮大风啦！小白的毛都要吹乱啦~ 💨`;
+    if (w.kind === 'hot' || w.temp >= 33) return `${w.icon} ${cityPrefix}${w.temp}°C 超级热呀，吃根冰棍吹空调吧~ 🍦`;
+    if (w.kind === 'cold' || w.temp <= 0) return `${w.icon} ${cityPrefix}${w.temp}°C 好冷结冰啦，快穿厚外套贴贴取暖~ 🧣`;
+    if (w.temp <= 8) return `${w.icon} ${cityPrefix}${w.temp}°C 有点冷哦，多穿件外套别着凉~ 🧣`;
+    return `${w.icon} ${cityPrefix}${w.temp}°C ${w.desc}，今天也要开心摸鱼呀~`;
+  }
+
+  function applyWeather(w) {
+    if (!w) return;
+    currentWeather = w;
+    if (typeof w.isCustom === 'boolean') {
+      selectedWeatherCity = w.isCustom ? (w.city || null) : null;
+      updateCityChips();
+    }
+    const cityText = w.city ? `${w.city} · ` : '';
+    weatherLine.textContent = `${w.icon} ${cityText}${w.temp}°C ${w.desc}（点我播报）`;
+    renderWeatherEffects(w.kind);
+
+    if (w.forceAnnounce) {
+      weatherGreeted = true;
+      showBubble(buildWeatherTip(w), 4200);
+    } else if (w.announce) {
+      if (!weatherGreeted) {
+        weatherGreeted = true;
+        // On startup, auto-announce if notable/extreme weather
+        if (w.kind !== 'clear' && w.kind !== 'cloudy') {
+          showBubble(buildWeatherTip(w), 4200);
+        }
+      } else {
+        showBubble(buildWeatherTip(w), 4200);
+      }
+    }
+  }
+
+  weatherLine.addEventListener('click', () => {
+    contextMenu.classList.remove('open');
+    if (currentWeather) {
+      showBubble(buildWeatherTip(currentWeather), 4200);
+    } else {
+      showBubble('正在抬头看天查天气...', 1800);
+    }
+    if (window.electronPet && window.electronPet.refreshWeather) {
+      weatherGreeted = true;
+      window.electronPet.refreshWeather();
+    }
+  });
+
+  // ==================== WEATHER CITY PICKER ====================
+  const cityCard = document.getElementById('city-card');
+  const cityStatus = document.getElementById('city-status');
+  let selectedWeatherCity = null; // null = auto
+
+  function updateCityChips() {
+    document.querySelectorAll('#city-chips .city-chip').forEach((btn) => {
+      const val = btn.dataset.city;
+      const isMatch = val === 'auto' ? !selectedWeatherCity : selectedWeatherCity === val;
+      btn.classList.toggle('active', isMatch);
+    });
+  }
+
+  function openCityCard() {
+    contextMenu.classList.remove('open');
+    fortuneCard.classList.remove('open');
+    cityStatus.textContent = '';
+    cityStatus.classList.remove('show');
+    updateCityChips();
+    cityCard.classList.add('open');
+    if (window.electronPet) window.electronPet.setIgnoreMouse(false);
+  }
+
+  function closeCityCard() {
+    if (!cityCard.classList.contains('open')) return;
+    cityCard.classList.remove('open');
+  }
+
+  async function applyCitySelection(raw) {
+    const val = String(raw || '').trim();
+    if (!window.electronPet || !window.electronPet.setWeatherCity) {
+      closeCityCard();
+      return;
+    }
+    cityStatus.textContent = '正在切换并获取天气...';
+    cityStatus.style.color = '#3d5a80';
+    cityStatus.classList.add('show');
+    weatherGreeted = true;
+    const res = await window.electronPet.setWeatherCity(val || 'auto');
+    if (res && res.ok) {
+      selectedWeatherCity = res.city || null;
+      updateCityChips();
+      closeCityCard();
+      playSFX('pop');
+      showBubble(
+        selectedWeatherCity ? `📍 已切换到 ${selectedWeatherCity} 天气~` : '🌐 已恢复自动识别当地天气~',
+        2600
+      );
+    } else {
+      cityStatus.textContent = (res && res.error) || '没找到这个城市，换个名字试试~';
+      cityStatus.style.color = '#c44545';
+      cityStatus.classList.add('show');
+    }
+  }
+
+  document.getElementById('weather-city-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openCityCard();
+  });
+  document.getElementById('city-close').addEventListener('click', closeCityCard);
+  document.getElementById('city-search-btn').addEventListener('click', () => {
+    closeCityCard();
+    if (window.electronPet && window.electronPet.openCitySearch) {
+      window.electronPet.openCitySearch();
+    }
+  });
+  document.querySelectorAll('#city-chips .city-chip').forEach((btn) => {
+    btn.addEventListener('click', () => applyCitySelection(btn.dataset.city));
+  });
+
+  // ==================== ANTIGRAVITY LIVE STATUS BRIDGE ====================
+  let agyEnabled = true;
+  try {
+    const savedAgy = localStorage.getItem('shin_shiro_agy_enabled_v2');
+    if (savedAgy === 'false') agyEnabled = false;
+  } catch (_) {}
+
+  let agyState = 'idle'; // 'idle' | 'thinking' | 'working' | 'done' | 'error'
+  let agyStateUntil = 0;
+  let agyParticleTimer = 0;
+  let agyDemoTimers = [];
+
+  function setAgyVisual(status) {
+    if (!status) return;
+    if (status.state === 'preview_feb13') {
+      toggleFeb13Preview();
+      return;
+    }
+    if (status.state === 'preview_latenight') {
+      triggerLateNightBedtime(status.hour || 2);
+      return;
+    }
+    if (status.state === 'preview_cotton') {
+      triggerCottonCandy();
+      return;
+    }
+    if (status.state === 'preview_ball') {
+      startBallPlay();
+      ballState.x = 90;
+      ballState.y = 115;
+      ballState.samples = [
+        { x: 70, y: 140, t: performance.now() - 40 },
+        { x: 110, y: 95, t: performance.now() },
+      ];
+      launchBallFromSamples();
+      return;
+    }
+    if (status.state === 'preview_level') {
+      celebrateLevelUp(status.level || 5);
+      return;
+    }
+    if (status.state === 'preview_weather') {
+      const k = status.kind || 'rain';
+      const presets = {
+        rain: { city: '预览', temp: 16, kind: 'rain', icon: '🌧️', desc: '下雨', announce: true },
+        storm: { city: '预览', temp: 14, kind: 'storm', icon: '⛈️', desc: '雷雨', announce: true },
+        snow: { city: '预览', temp: -1, kind: 'snow', icon: '❄️', desc: '下雪', announce: true },
+        fog: { city: '预览', temp: 12, kind: 'fog', icon: '🌫️', desc: '大雾', announce: true },
+        wind: { city: '预览', temp: 15, kind: 'wind', icon: '💨', desc: '大风', announce: true },
+        hot: { city: '预览', temp: 36, kind: 'hot', icon: '🥵', desc: '高温', announce: true },
+        cold: { city: '预览', temp: -4, kind: 'cold', icon: '🥶', desc: '严寒', announce: true },
+        clear: { city: '预览', temp: 22, kind: 'clear', icon: '☀️', desc: '晴朗', announce: true },
+      };
+      weatherGreeted = true;
+      applyWeather(presets[k] || presets.rain);
+      return;
+    }
+    if (!agyEnabled) return;
+    const st = status.state || 'idle';
+    const label = status.label || '';
+    const now = performance.now();
+    const userBusy = isUserPriority(now);
+
+    if (st === 'idle') {
+      agyState = 'idle';
+      agyPill.className = '';
+      return;
+    }
+
+    // Never interrupt active user interaction (patting, pinching, feeding, dragging, menu)!
+    if (!userBusy) {
+      forcedDemoMode = null;
+      lastInteractTime = now;
+      if (mode !== 'normal') mode = 'normal';
+    }
+
+    if (st === 'hello') {
+      agyState = 'idle';
+      agyPill.className = '';
+      if (!userBusy) showBubble('👋 Antigravity 新对话开始啦，我们陪你~', 2600);
+      return;
+    }
+
+    if (st === 'thinking') {
+      agyState = 'thinking';
+      agyStateUntil = now + 45000;
+      agyText.textContent = label || 'AGY 正在思考中...';
+      agyPill.className = 'active state-thinking';
+    } else if (st === 'working') {
+      agyState = 'working';
+      agyStateUntil = now + 45000;
+      agyText.textContent = label || 'AGY 正在后台干活...';
+      agyPill.className = 'active state-working';
+      if (!userBusy) {
+        shin.squishV = -0.06;
+        shiro.squishV = -0.06;
+      }
+    } else if (st === 'done') {
+      agyState = 'done';
+      agyStateUntil = now + 2000;
+      agyText.textContent = '🎉 AGY 干完活啦！';
+      agyPill.className = 'active state-done';
+      if (!userBusy) {
+        playSFX('chime');
+        showBubble(label || '🎉 Antigravity 干完活啦！快回来看看~', 2000);
+        for (let i = 0; i < 8; i++) {
+          spawnParticle(60 + Math.random() * 260, 42 + Math.random() * 50, i % 2 === 0 ? '🎉' : '✨', '#ffb703', 2.8, -2.2);
+        }
+      }
+    } else if (st === 'error' || st === 'tool_error') {
+      agyState = 'error';
+      agyStateUntil = now + 5000;
+      agyText.textContent = label || '😵 AGY 出错啦！';
+      agyPill.className = 'active state-error';
+      if (!userBusy) {
+        shin.dizzyTimer = 3.5;
+        shiro.dizzyTimer = 3.5;
+        playSFX('dizzy');
+        showBubble(label || '😵 Antigravity 好像出错啦！快去救场~', 4500);
+        for (let i = 0; i < 5; i++) {
+          spawnParticle(80 + Math.random() * 220, 60, i % 2 === 0 ? '❗' : '💥', '#ef4444', 2.2, -1.9);
+        }
+      }
+    }
+  }
+
+  function runAgyDemo() {
+    agyDemoTimers.forEach(clearTimeout);
+    agyDemoTimers = [];
+    agyEnabled = true;
+    agyTag.textContent = '已开启';
+    setAgyVisual({ state: 'thinking', label: 'AGY 正在思考方案...' });
+    agyDemoTimers.push(setTimeout(() => {
+      setAgyVisual({ state: 'working', label: '正在修改代码...' });
+    }, 2800));
+    agyDemoTimers.push(setTimeout(() => {
+      setAgyVisual({ state: 'working', label: '正在执行终端命令...' });
+    }, 5200));
+    agyDemoTimers.push(setTimeout(() => {
+      setAgyVisual({ state: 'done', label: '🎉 Antigravity 干完活啦！快回来看看~' });
+    }, 7600));
+    agyDemoTimers.push(setTimeout(() => {
+      agyState = 'idle';
+      agyPill.className = '';
+      mode = 'sleep';
+      forcedDemoMode = 'sleep';
+      showBubble('干完活好困呀，先睡一觉~ 💤', 2600);
+    }, 11800));
+  }
+
+  document.getElementById('menu-agy-toggle').addEventListener('click', () => {
+    agyEnabled = !agyEnabled;
+    agyTag.textContent = agyEnabled ? '已开' : '已关';
+    try { localStorage.setItem('shin_shiro_agy_enabled_v2', String(agyEnabled)); } catch (_) {}
+    if (!agyEnabled) {
+      agyState = 'idle';
+      agyPill.className = '';
+    }
+    contextMenu.classList.remove('open');
+  });
+
+  const autoStartBtn = document.getElementById('menu-autostart');
+  if (autoStartBtn) {
+    autoStartBtn.addEventListener('click', async () => {
+      contextMenu.classList.remove('open');
+      if (!window.electronPet || !window.electronPet.setAutoStart) return;
+      const next = await window.electronPet.setAutoStart(!autoStartEnabled);
+      autoStartEnabled = !!next;
+      updateMenuLabels();
+      playSFX('pop');
+      showBubble(
+        autoStartEnabled ? '🚀 已开启开机自动启动，下次开机就能见到我们啦~' : '已关闭开机自动启动~',
+        2600
+      );
+    });
+  }
+
+  // ==================== THEME SWITCHER (TV ANIME vs CRAYON) ====================
+  const contextMenu = document.getElementById('context-menu');
+  const statsLine = document.getElementById('stats-line');
+  const waterTag = document.getElementById('water-tag');
+  const soundTag = document.getElementById('sound-tag');
+  const themeTag = document.getElementById('theme-tag');
+  const toggleThemeBtn = document.getElementById('toggle-theme-btn');
+
+  const idlePatImg = document.getElementById('idle-pat-img');
+  const idlePatImg2 = document.getElementById('idle-pat-img-2');
+  const idleBoxImg = document.getElementById('idle-box-img');
+  const celebrateDuoImg = document.getElementById('celebrate-duo-img');
+  const sharkHandImg = document.getElementById('shark-hand-img');
+
+  const params = new URLSearchParams(window.location.search);
+  let savedTheme = null;
+  try { savedTheme = localStorage.getItem('shin_shiro_theme'); } catch (_) {}
+  let currentTheme = window.DEFAULT_PET_THEME || (params.get('theme') === 'crayon' ? 'crayon' : (savedTheme || 'tv'));
+
+  const shinEyeSvg = document.getElementById('shin-eye-svg');
+  const shiroEyeSvg = document.getElementById('shiro-eye-svg');
+  const shinIrisL = document.getElementById('shin-iris-l');
+  const shinDotL = document.getElementById('shin-dot-l');
+  const shinIrisR = document.getElementById('shin-iris-r');
+  const shinDotR = document.getElementById('shin-dot-r');
+  const shiroDotL = document.getElementById('shiro-dot-l');
+  const shiroDotR = document.getElementById('shiro-dot-r');
+  const shinOpenMouth = document.getElementById('shin-open-mouth');
+  const shinMouthCover = document.getElementById('shin-mouth-cover');
+  const shinMouthHole = document.getElementById('shin-mouth-hole');
+  const shinMouthTongue = document.getElementById('shin-mouth-tongue');
+  const shinChewWave = document.getElementById('shin-chew-wave');
+  const shiroOpenMouth = document.getElementById('shiro-open-mouth');
+  const shiroMouthHole = document.getElementById('shiro-mouth-hole');
+  const shiroChewWave = document.getElementById('shiro-chew-wave');
+
+  const EYE_CONFIG = {
+    tv: {
+      shinVB: '0 0 322 400',
+      shinColor: '#151314',
+      shinSkin: '#fab78c',
+      shinMouth: { x: 214, y: 186 },
+      shinL: { x: 134.2, y: 117.8, r: 27.5, dr: 9.5 },
+      shinR: { x: 209.5, y: 109.1, r: 25.5, dr: 9.0 },
+      shiroVB: '0 0 360 276',
+      shiroColor: '#151314',
+      shiroMouth: { x: 150, y: 137 },
+      shiroL: { x: 95.0, y: 83.0, r: 6.8 },
+      shiroR: { x: 217.4, y: 83.3, r: 7.0 },
+    },
+    crayon: {
+      shinVB: '0 0 328 400',
+      shinColor: '#4e382c',
+      shinSkin: '#ffcfa9',
+      shinMouth: { x: 208, y: 190 },
+      shinL: { x: 142.3, y: 135.3, r: 25.0, dr: 8.5 },
+      shinR: { x: 220.3, y: 123.3, r: 23.0, dr: 8.0 },
+      shiroVB: '0 0 360 277',
+      shiroColor: '#523b2f',
+      shiroMouth: { x: 150, y: 138 },
+      shiroL: { x: 95.6, y: 84.0, r: 6.4 },
+      shiroR: { x: 217.5, y: 84.6, r: 6.6 },
+    },
+  };
+
+  let blinkPhase = 0;
+  let nextBlinkTime = performance.now() + 3200;
+  let shinEyeOffX = 0, shinEyeOffY = 0;
+  let shiroEyeOffX = 0, shiroEyeOffY = 0;
+
+  function applyTheme(theme) {
+    currentTheme = theme;
+    const isCrayon = theme === 'crayon';
+    const dir = isCrayon ? 'assets_crayon' : 'assets_tv';
+    shinSprites.normal.src = `${dir}/shin_normal_eyeless.png`;
+    shinSprites.happy.src = `${dir}/shin_happy.png`;
+    shinSprites.dizzy.src = `${dir}/shin_dizzy.png`;
+    shinSprites.sleep.src = `${dir}/shin_sleep.png`;
+    shiroSprites.normal.src = `${dir}/shiro_normal_eyeless.png`;
+    shiroSprites.wag1.src = `${dir}/shiro_wag1.png`;
+    shiroSprites.wag2.src = `${dir}/shiro_wag2.png`;
+    shiroSprites.dizzy.src = `${dir}/shiro_dizzy.png`;
+    shiroSprites.sleep.src = `${dir}/shiro_sleep.png`;
+    idlePatImg.src = `${dir}/idle_pat_duo.png`;
+    idlePatImg2.src = `${dir}/idle_pat_duo_2.png`;
+    idleBoxImg.src = `${dir}/idle_box_duo.png`;
+    celebrateDuoImg.src = `${dir}/celebrate_duo.png`;
+    sharkHandImg.src = `${dir}/shark_hand.png`;
+
+    const cfg = EYE_CONFIG[isCrayon ? 'crayon' : 'tv'];
+    shinEyeSvg.setAttribute('viewBox', cfg.shinVB);
+    shinIrisL.setAttribute('r', cfg.shinL.r);
+    shinIrisL.setAttribute('fill', cfg.shinColor);
+    shinDotL.setAttribute('r', cfg.shinL.dr);
+    shinIrisR.setAttribute('r', cfg.shinR.r);
+    shinIrisR.setAttribute('fill', cfg.shinColor);
+    shinDotR.setAttribute('r', cfg.shinR.dr);
+
+    shiroEyeSvg.setAttribute('viewBox', cfg.shiroVB);
+    shiroDotL.setAttribute('r', cfg.shiroL.r);
+    shiroDotL.setAttribute('fill', cfg.shiroColor);
+    shiroDotR.setAttribute('r', cfg.shiroR.r);
+    shiroDotR.setAttribute('fill', cfg.shiroColor);
+
+    const mouthStroke = isCrayon ? '#6b5244' : '#3d3232';
+    shinMouthCover.setAttribute('cx', cfg.shinMouth.x);
+    shinMouthCover.setAttribute('cy', cfg.shinMouth.y);
+    shinMouthCover.setAttribute('fill', cfg.shinSkin);
+    shinMouthHole.setAttribute('cx', cfg.shinMouth.x);
+    shinMouthHole.setAttribute('cy', cfg.shinMouth.y + 1);
+    shinMouthHole.setAttribute('stroke', mouthStroke);
+    shinMouthTongue.setAttribute('cx', cfg.shinMouth.x);
+    shinMouthTongue.setAttribute('cy', cfg.shinMouth.y + 7);
+    shinChewWave.setAttribute('stroke', mouthStroke);
+
+    shiroMouthHole.setAttribute('cx', cfg.shiroMouth.x);
+    shiroMouthHole.setAttribute('cy', cfg.shiroMouth.y - 3);
+    shiroMouthHole.setAttribute('stroke', mouthStroke);
+    shiroChewWave.setAttribute('stroke', mouthStroke);
+
+    themeTag.textContent = isCrayon ? '蜡笔' : '番剧';
+    toggleThemeBtn.textContent = isCrayon ? '切换到原版番剧风 📺' : '切换到蜡笔绘本风 🎨';
+    const cottonStroke = isCrayon ? '#523b2f' : '#231F20';
+    if (cottonBallBody) cottonBallBody.setAttribute('stroke', cottonStroke);
+    cottonTufts.forEach((t) => { if (t) t.setAttribute('stroke', cottonStroke); });
+    if (toyBallCircle) toyBallCircle.setAttribute('stroke', cottonStroke);
+    if (shiroCrownBody) shiroCrownBody.setAttribute('stroke', cottonStroke);
+    if (shiroCrownBand) shiroCrownBand.setAttribute('stroke', cottonStroke);
+    if (shinMaskShape) {
+      shinMaskShape.setAttribute('stroke', cottonStroke);
+      shinMaskHoleL.setAttribute('cx', cfg.shinL.x);
+      shinMaskHoleL.setAttribute('cy', cfg.shinL.y);
+      shinMaskHoleL.setAttribute('r', (cfg.shinL.r + 3.2).toFixed(1));
+      shinMaskHoleL.setAttribute('stroke', cottonStroke);
+      shinMaskHoleR.setAttribute('cx', cfg.shinR.x);
+      shinMaskHoleR.setAttribute('cy', cfg.shinR.y);
+      shinMaskHoleR.setAttribute('r', (cfg.shinR.r + 3.2).toFixed(1));
+      shinMaskHoleR.setAttribute('stroke', cottonStroke);
+      shinMaskBolt.setAttribute('stroke', cottonStroke);
+      // Shift domino mask slightly in crayon theme where Shin-chan's eyes sit slightly lower/right
+      shinActionMask.setAttribute('transform', isCrayon ? 'translate(8, 14)' : '');
+      if (isCrayon) {
+        shinMaskHoleL.setAttribute('cx', (cfg.shinL.x - 8).toFixed(1));
+        shinMaskHoleL.setAttribute('cy', (cfg.shinL.y - 14).toFixed(1));
+        shinMaskHoleR.setAttribute('cx', (cfg.shinR.x - 8).toFixed(1));
+        shinMaskHoleR.setAttribute('cy', (cfg.shinR.y - 14).toFixed(1));
+      }
+    }
+    try { localStorage.setItem('shin_shiro_theme', theme); } catch (_) {}
+  }
+
+  function updateStatsUI() {
+    const lv = Math.floor(stats.totalPats / 20) + 1;
+    statsLine.textContent = `今日摸头：${stats.todayPats} 次 · 好感度 Lv.${lv}`;
+  }
+
+  function updateMenuLabels() {
+    waterTag.textContent = timerKind === 'water' ? '停止' : '开始';
+    soundTag.textContent = soundEnabled ? '已开' : '静音';
+    agyTag.textContent = agyEnabled ? '已开' : '已关';
+    if (autoStartTag) {
+      autoStartTag.textContent = autoStartEnabled ? '已开' : '已关';
+    }
+    if (fortuneTag) {
+      fortuneTag.textContent = dailyFortuneCache ? '已抽' : '抽一签';
+    }
+    const lv = getLevel();
+    if (maskTag) {
+      maskTag.textContent = lv >= 5 ? (unlocks.maskEquipped ? '已佩戴' : '已摘下') : '🔒 Lv.5';
+    }
+    if (crownTag) {
+      crownTag.textContent = lv >= 10 ? (unlocks.crownEquipped ? '已佩戴' : '已摘下') : '🔒 Lv.10';
+    }
+  }
+
+  stage.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (ballState.phase === 'holding' || ballState.phase === 'aiming') {
+      cancelBallPlay();
+      return;
+    }
+    updateStatsUI();
+    updateMenuLabels();
+    contextMenu.classList.add('open');
+    const menuW = contextMenu.offsetWidth || 228;
+    const menuH = contextMenu.offsetHeight || 310;
+    const x = Math.max(8, Math.min(window.innerWidth - menuW - 8, e.clientX));
+    const y = Math.max(8, Math.min(window.innerHeight - menuH - 8, e.clientY));
+    contextMenu.style.left = `${x}px`;
+    contextMenu.style.top = `${y}px`;
+  });
+
+  window.addEventListener('pointerdown', (e) => {
+    const isNode = e.target instanceof Node;
+    if (!isNode || !contextMenu.contains(e.target)) contextMenu.classList.remove('open');
+    if (fortuneCard.classList.contains('open') && (!isNode || (!fortuneCard.contains(e.target) && !contextMenu.contains(e.target)))) {
+      closeFortuneCard();
+    }
+    if (cityCard.classList.contains('open') && (!isNode || (!cityCard.contains(e.target) && !contextMenu.contains(e.target)))) {
+      closeCityCard();
+    }
+  });
+
+  document.getElementById('menu-feed-shin').addEventListener('click', () => {
+    contextMenu.classList.remove('open');
+    feedSnack('shin');
+  });
+  document.getElementById('menu-feed-shiro').addEventListener('click', () => {
+    contextMenu.classList.remove('open');
+    feedSnack('shiro');
+  });
+  document.getElementById('menu-throw-ball').addEventListener('click', () => {
+    contextMenu.classList.remove('open');
+    startBallPlay();
+  });
+  document.getElementById('menu-mask').addEventListener('click', () => {
+    contextMenu.classList.remove('open');
+    if (getLevel() < 5) {
+      showBubble(`再摸摸头升到 Lv.5 就能解锁动感超人面具啦（当前 Lv.${getLevel()}）⚡`, 2600);
+      return;
+    }
+    unlocks.maskEquipped = !unlocks.maskEquipped;
+    saveUnlocks();
+    updateMenuLabels();
+    playSFX('pop');
+    showBubble(unlocks.maskEquipped ? '动感超人小新登场！哔哔哔~ ⚡' : '先把面具摘下来透透气嘿嘿~', 2200);
+  });
+  document.getElementById('menu-crown').addEventListener('click', () => {
+    contextMenu.classList.remove('open');
+    if (getLevel() < 10) {
+      showBubble(`升到 Lv.10 就能给小白戴上小皇冠啦（当前 Lv.${getLevel()}）👑`, 2600);
+      return;
+    }
+    unlocks.crownEquipped = !unlocks.crownEquipped;
+    saveUnlocks();
+    updateMenuLabels();
+    playSFX('pop');
+    showBubble(unlocks.crownEquipped ? '汪！小白王子戴上小皇冠啦~ 👑' : '先把小皇冠收好啦~', 2200);
+  });
+  document.getElementById('menu-water').addEventListener('click', () => {
+    contextMenu.classList.remove('open');
+    if (timerKind === 'water') stopTimer();
+    else startTimer('water', 30 * 60);
+  });
+  document.getElementById('menu-theme').addEventListener('click', () => {
+    applyTheme(currentTheme === 'crayon' ? 'tv' : 'crayon');
+    contextMenu.classList.remove('open');
+  });
+  document.getElementById('menu-sound').addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    updateMenuLabels();
+    if (soundEnabled) playSFX('pat');
+  });
+
+  toggleThemeBtn.addEventListener('click', () => {
+    applyTheme(currentTheme === 'crayon' ? 'tv' : 'crayon');
+  });
+  document.getElementById('demo-box-btn').addEventListener('click', () => {
+    forcedDemoMode = forcedDemoMode === 'idle-box' ? null : 'idle-box';
+    lastInteractTime = performance.now();
+  });
+  document.getElementById('demo-sleep-btn').addEventListener('click', () => {
+    forcedDemoMode = forcedDemoMode === 'sleep' ? null : 'sleep';
+    lastInteractTime = performance.now();
+  });
+  document.getElementById('toggle-bg-btn').addEventListener('click', () => {
+    document.body.classList.toggle('transparent-sim');
+  });
+
+  document.querySelectorAll('.size-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyScale(parseFloat(btn.dataset.scale));
+      contextMenu.classList.remove('open');
+    });
+  });
+
+  // ==================== 60FPS PHYSICS & ANIMATION LOOP ====================
+  let prevTime = performance.now();
+
+  function stepSpring(c, dt) {
+    const k = 195;
+    const damp = 14.5;
+    const f = (c.targetSquish - c.squish) * k - c.squishV * damp;
+    c.squishV += f * dt;
+    c.squish += c.squishV * dt;
+
+    const tf = (c.targetTilt - c.tilt) * 145 - c.tiltV * 13;
+    c.tiltV += tf * dt;
+    c.tilt += c.tiltV * dt;
+
+    // Elastic cheek-pinch spring (extra bouncy!)
+    const pk = 220, pd = 11;
+    c.pinchXV += ((c.targetPinchX - c.pinchX) * pk - c.pinchXV * pd) * dt;
+    c.pinchX += c.pinchXV * dt;
+    c.pinchYV += ((c.targetPinchY - c.pinchY) * pk - c.pinchYV * pd) * dt;
+    c.pinchY += c.pinchYV * dt;
+
+    c.rubEnergy = Math.max(0, c.rubEnergy - dt * 26);
+    if (c.happyTimer > 0) c.happyTimer = Math.max(0, c.happyTimer - dt);
+    if (c.dizzyTimer > 0) c.dizzyTimer = Math.max(0, c.dizzyTimer - dt);
+    if (c.eatTimer > 0) c.eatTimer = Math.max(0, c.eatTimer - dt);
+  }
+
+  function animate(now) {
+    const dt = Math.min(0.05, (now - prevTime) / 1000);
+    prevTime = now;
+    const idleSec = (now - lastInteractTime) / 1000;
+
+    // Expire AGY status pill cleanly after timeout (after 'done', drift smoothly into cozy sleep if idle!)
+    if (agyState !== 'idle' && now > agyStateUntil) {
+      const prevAgy = agyState;
+      agyState = 'idle';
+      agyPill.className = '';
+      if (prevAgy === 'done' && !activeTarget && !isHolding && !pinchTarget && !feedingSnack) {
+        // Jump straight to cozy resting sleep after celebrating a finished background task!
+        lastInteractTime = now - 20000;
+      }
+    }
+
+    // Keep pets awake & emit subtle AGY ambient particles while thinking/working
+    if (agyState === 'thinking' || agyState === 'working') {
+      lastInteractTime = now;
+      agyParticleTimer += dt;
+      if (agyState === 'thinking' && agyParticleTimer > 1.25) {
+        agyParticleTimer = 0;
+        spawnParticle(252 + (Math.random() - 0.5) * 30, 52, '💭', '#6c8cff', 0.6, -1.0);
+      } else if (agyState === 'working' && agyParticleTimer > 0.85) {
+        agyParticleTimer = 0;
+        const sym = Math.random() > 0.5 ? '⚙️' : '✨';
+        spawnParticle(120 + Math.random() * 150, 56, sym, '#f59e0b', 1.3, -1.4);
+      }
+    }
+
+    // Idle & AGY state machine:
+    // AGY thinking -> Cardboard Box Shiro & Kneeling Shin-chan (Ref Image 4) thoughtfully waiting!
+    // 4.2s..11.5s  -> Idle Scene 1: Shin-chan pats Shiro
+    // 11.5s..19s   -> Idle Scene 2: Cardboard Box Shiro & Kneeling Shin-chan
+    // >19s         -> Sprawled Sleeping Shin-chan & Curled Loaf Shiro (Images 5/6/7)
+    const userBusy = isUserPriority(now);
+    if (agyState === 'thinking' && !userBusy) {
+      mode = 'idle-box';
+    } else if (forcedDemoMode) {
+      mode = forcedDemoMode;
+    } else if (!userBusy && shin.dizzyTimer <= 0 && shiro.dizzyTimer <= 0 && shin.eatTimer <= 0 && shiro.eatTimer <= 0) {
+      if (idleSec > 19) mode = 'sleep';
+      else if (idleSec > 11.5) mode = 'idle-box';
+      else if (idleSec > 4.2) mode = 'idle-pat';
+      else mode = 'normal';
+    }
+
+    const isCelebrate = agyState === 'done' && !userBusy;
+    const isIdlePat = !isCelebrate && mode === 'idle-pat';
+    const isIdleBox = !isCelebrate && mode === 'idle-box';
+    const isAnyIdleDuo = isCelebrate || isIdlePat || isIdleBox;
+    const isSleep = !isCelebrate && mode === 'sleep';
+
+    stage.classList.toggle('sleeping', isSleep);
+    duoNormalLayer.style.opacity = isAnyIdleDuo ? '0' : '1';
+    celebrateDuoWrap.classList.toggle('active', isCelebrate);
+    idlePatWrap.classList.toggle('active', isIdlePat);
+    idleBoxWrap.classList.toggle('active', isIdleBox);
+    shadowShin.style.opacity = isAnyIdleDuo ? '0' : '1';
+    shadowShiro.style.opacity = isAnyIdleDuo ? '0' : '1';
+    shadowDuo.style.opacity = isAnyIdleDuo ? '1' : '0';
+
+    if (isCelebrate) {
+      const p = now * 0.013;
+      const bounce = Math.abs(Math.sin(p)) * 0.055;
+      const rot = Math.sin(p * 0.5) * 3.5;
+      celebrateDuoWrap.style.transform = `translateY(${(-bounce * 110).toFixed(1)}px) scale(${(1 + bounce * 0.4).toFixed(4)}, ${(1 - bounce * 0.3).toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
+    } else if (isIdlePat) {
+      const f2 = Math.floor(now / 260) % 2 === 1;
+      idlePatImg.classList.toggle('active', !f2);
+      idlePatImg2.classList.toggle('active', f2);
+      const p = now * 0.0052;
+      idlePatWrap.style.transform = `scale(${(1 + Math.sin(p) * 0.012).toFixed(4)}, ${(1 - Math.sin(p) * 0.014).toFixed(4)})`;
+    } else if (isIdleBox) {
+      const p = now * (agyState === 'thinking' ? 0.0045 : 0.003);
+      const tilt = agyState === 'thinking' ? Math.sin(p) * 2.2 : 0;
+      idleBoxWrap.style.transform = `scale(${(1 + Math.sin(p) * 0.014).toFixed(4)}, ${(1 - Math.sin(p) * 0.016).toFixed(4)}) rotate(${tilt.toFixed(2)}deg)`;
+    }
+
+    if (isSleep) {
+      sleepZzzTimer += dt;
+      if (sleepZzzTimer > 1.55) {
+        sleepZzzTimer = 0;
+        spawnParticle(148, 66, 'Z', '#7c8db5', 0.4, -0.85);
+        spawnParticle(310, 128, 'z', '#7c8db5', 0.4, -0.75);
+      }
+    }
+
+    stepSpring(shin, dt);
+    stepSpring(shiro, dt);
+
+    const rect = stage.getBoundingClientRect();
+    const stageCenterX = rect.left + rect.width / 2;
+    const cursorLean = mode === 'normal' && !activeTarget
+      ? Math.max(-2.4, Math.min(2.4, (cursorScreenX - stageCenterX) / 145))
+      : 0;
+
+    const breath = Math.sin(now * 0.0028) * 0.013;
+    const sleepBreath = isSleep ? Math.sin(now * 0.0022) * 0.026 : 0;
+
+    // Subtle lively motion during AGY thinking/working (suppressed when user is interacting)
+    const agyWorkBounce = (!userBusy && agyState === 'working') ? Math.abs(Math.sin(now * 0.011)) * 0.032 : 0;
+    const agyThinkTilt = (!userBusy && agyState === 'thinking') ? Math.sin(now * 0.004) * 3.2 : 0;
+
+    // Shin-chan transform (head squish + elastic cheek pinch stretch/skew!)
+    const shinDizzyRot = shin.dizzyTimer > 0 ? Math.sin(now * 0.036) * 9 : 0;
+    const shinPinchStretchX = Math.abs(shin.pinchX) * 0.0055;
+    const shinPinchStretchY = -shin.pinchY * 0.0042;
+    const shinSkewX = -shin.pinchX * 0.32;
+    const shinSY = 1 - shin.squish - agyWorkBounce + shinPinchStretchY + breath + sleepBreath;
+    const shinSX = 1 + (shin.squish + agyWorkBounce) * 0.58 + shinPinchStretchX - breath * 0.4;
+    shinWrap.style.transform = `translate(${(shin.pinchX * 0.24).toFixed(1)}px, ${(shin.pinchY * 0.16).toFixed(1)}px) scale(${shinSX.toFixed(4)}, ${shinSY.toFixed(4)}) skewX(${shinSkewX.toFixed(2)}deg) rotate(${(shin.tilt + shinDizzyRot + cursorLean + agyThinkTilt).toFixed(2)}deg)`;
+
+    // Interactive Throwable Ball physics & Shiro Fetch
+    if (ballState.phase === 'holding' || ballState.phase === 'aiming') {
+      lastInteractTime = now;
+      const wobble = Math.sin(now * 0.012) * 8;
+      const sc = ballState.phase === 'aiming' ? 1.12 : 1.0;
+      toyBall.classList.add('active');
+      toyBall.style.transform = `translate(${(ballState.x - 14).toFixed(1)}px, ${(ballState.y - 14).toFixed(1)}px) rotate(${wobble.toFixed(1)}deg) scale(${sc})`;
+      shiroChaseX += (0 - shiroChaseX) * Math.min(1, dt * 10);
+      shiroChaseY += (0 - shiroChaseY) * Math.min(1, dt * 10);
+    } else if (ballState.phase === 'flying') {
+      lastInteractTime = now;
+      ballState.flightTime += dt;
+      ballState.vy += 860 * dt;
+      ballState.x += ballState.vx * dt;
+      ballState.y += ballState.vy * dt;
+      ballState.rot += ballState.vx * dt * 1.4;
+
+      if (ballState.x < 16) {
+        ballState.x = 16;
+        ballState.vx = Math.abs(ballState.vx) * 0.78;
+      } else if (ballState.x > 374) {
+        ballState.x = 374;
+        ballState.vx = -Math.abs(ballState.vx) * 0.78;
+      }
+      if (ballState.y < 16) {
+        ballState.y = 16;
+        ballState.vy = Math.abs(ballState.vy) * 0.7;
+      } else if (ballState.y > 232) {
+        ballState.y = 232;
+        if (Math.abs(ballState.vy) > 65) {
+          ballState.vy = -Math.abs(ballState.vy) * 0.72;
+          ballState.vx *= 0.88;
+          ballState.bounces += 1;
+          playSFX('pat');
+          spawnParticle(ballState.x, 228, '✨', '#c7f443', 1.4, -1.2);
+        } else {
+          ballState.vy = 0;
+          ballState.vx *= 0.92;
+          ballState.bounces = Math.max(ballState.bounces, 1);
+        }
+      }
+
+      // Shiro chases and leaps toward the ball after first bounce or 0.4s flight
+      if (ballState.bounces >= 1 || ballState.flightTime > 0.4) {
+        const targetChaseX = Math.max(-130, Math.min(54, ballState.x - 274));
+        const targetChaseY = ballState.y < 175 ? Math.max(-46, ballState.y - 175) : 0;
+        shiroChaseX += (targetChaseX - shiroChaseX) * Math.min(1, dt * 8.5);
+        shiroChaseY += (targetChaseY - shiroChaseY) * Math.min(1, dt * 9.5);
+      }
+
+      const shiroMouthX = 274 + shiroChaseX;
+      const shiroMouthY = 178 + shiroChaseY;
+      const distToBall = Math.hypot(ballState.x - shiroMouthX, ballState.y - shiroMouthY);
+      const canCatch = (ballState.bounces >= 1 || ballState.flightTime > 0.45) && (distToBall < 46 || ballState.flightTime > 2.35);
+
+      if (canCatch) {
+        ballState.phase = 'caught';
+        ballState.caughtTimer = 1.65;
+        shiro.happyTimer = 2.4;
+        shin.happyTimer = 2.4;
+        shiro.squishV = -0.16;
+        shin.squishV = -0.12;
+        playSFX('pop');
+        registerPat('shiro', 5);
+        const catchLines = [
+          '汪汪！小白接住小球啦~ 🎾🐾',
+          '好厉害！小白接得真稳~ 👏',
+          '叼回来给主人啦，快摸摸我！🎾✨',
+        ];
+        showBubble(catchLines[Math.floor(Math.random() * catchLines.length)], 2400);
+        for (let i = 0; i < 6; i++) {
+          spawnParticle(shiroMouthX + (Math.random() - 0.5) * 44, shiroMouthY - 24, i % 2 === 0 ? '🐾' : '✨', '#ffb703', 2.2, -1.9);
+        }
+      }
+
+      toyBall.classList.add('active');
+      toyBall.style.transform = `translate(${(ballState.x - 14).toFixed(1)}px, ${(ballState.y - 14).toFixed(1)}px) rotate(${ballState.rot.toFixed(1)}deg)`;
+    } else if (ballState.phase === 'caught') {
+      lastInteractTime = now;
+      ballState.caughtTimer = Math.max(0, ballState.caughtTimer - dt);
+      shiroChaseX += (0 - shiroChaseX) * Math.min(1, dt * 5.5);
+      const hop = Math.abs(Math.sin(now * 0.014)) * 9;
+      shiroChaseY = -hop;
+      const mouthX = 270 + shiroChaseX;
+      const mouthY = 178 + shiroChaseY;
+      toyBall.classList.add('active');
+      toyBall.style.transform = `translate(${(mouthX - 14).toFixed(1)}px, ${(mouthY - 14).toFixed(1)}px) scale(0.88)`;
+      if (ballState.caughtTimer <= 0) {
+        ballState.phase = 'idle';
+        toyBall.classList.remove('active');
+        shiroChaseX = 0;
+        shiroChaseY = 0;
+      }
+    } else {
+      shiroChaseX += (0 - shiroChaseX) * Math.min(1, dt * 10);
+      shiroChaseY += (0 - shiroChaseY) * Math.min(1, dt * 10);
+    }
+
+    // Shiro transform (head squish + elastic cheek pinch stretch/skew + ball fetch lunge!)
+    const shiroDizzyRot = shiro.dizzyTimer > 0 ? Math.sin(now * 0.042) * 12 : 0;
+    const shiroPinchStretchX = Math.abs(shiro.pinchX) * 0.0062;
+    const shiroPinchStretchY = -shiro.pinchY * 0.0048;
+    const shiroSkewX = -shiro.pinchX * 0.36;
+    const shiroSY = 1 - shiro.squish - agyWorkBounce * 1.1 + shiroPinchStretchY + breath * 1.1 + sleepBreath;
+    const shiroSX = 1 + (shiro.squish + agyWorkBounce) * 0.65 + shiroPinchStretchX - breath * 0.4;
+    shiroWrap.style.transform = `translate(${(shiro.pinchX * 0.26 + shiroChaseX).toFixed(1)}px, ${(shiro.pinchY * 0.16 + shiroChaseY).toFixed(1)}px) scale(${shiroSX.toFixed(4)}, ${shiroSY.toFixed(4)}) skewX(${shiroSkewX.toFixed(2)}deg) rotate(${(shiro.tilt + shiroDizzyRot + cursorLean - agyThinkTilt * 0.8).toFixed(2)}deg)`;
+
+    // Shiro Cotton Candy Ball animation (3.1s Q-elastic rolling & bouncing!)
+    if (shiroCottonTimer > 0) {
+      shiroCottonTimer = Math.max(0, shiroCottonTimer - dt);
+      lastInteractTime = now;
+      const elapsed = SHIRO_COTTON_DURATION - shiroCottonTimer;
+      shiroWrap.style.opacity = '0';
+      shiroCottonBall.classList.add('active');
+
+      let tx = 0, ty = 0, rot = 0, sx = 1, sy = 1;
+      if (elapsed < 0.28) {
+        // Pop into puffy cotton ball
+        const p = elapsed / 0.28;
+        const pop = 0.55 + Math.sin(p * Math.PI * 0.85) * 0.62;
+        sx = pop;
+        sy = 2 - pop * 0.92;
+        ty = -Math.sin(p * Math.PI) * 12;
+      } else if (elapsed < 2.82) {
+        // Roll right -> left -> center with bouncy hops
+        const r = (elapsed - 0.28) / 2.54; // 0..1
+        if (r < 0.38) {
+          const u = r / 0.38;
+          tx = Math.sin(u * Math.PI * 0.5) * 38;
+          rot = u * 360;
+        } else if (r < 0.78) {
+          const u = (r - 0.38) / 0.40;
+          tx = 38 - u * 66;
+          rot = 360 - u * 540;
+        } else {
+          const u = (r - 0.78) / 0.22;
+          tx = -28 * (1 - u);
+          rot = -180 + u * 180;
+        }
+        const hop = Math.abs(Math.sin(r * Math.PI * 5));
+        ty = -hop * 15;
+        sx = 1 + (1 - hop) * 0.1 - hop * 0.06;
+        sy = 1 - (1 - hop) * 0.11 + hop * 0.07;
+      } else {
+        // Anticipation squash before popping back to Shiro
+        const p = (elapsed - 2.82) / 0.28;
+        sx = 1 + Math.sin(p * Math.PI) * 0.22;
+        sy = 1 - Math.sin(p * Math.PI) * 0.20;
+      }
+      shiroCottonBall.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)}) rotate(${rot.toFixed(1)}deg)`;
+      shadowShiro.style.transform = `translateX(${tx.toFixed(1)}px) scale(${(1 - Math.abs(ty) * 0.012).toFixed(3)})`;
+
+      if (shiroCottonTimer <= 0) {
+        shiroWrap.style.opacity = '1';
+        shiroCottonBall.classList.remove('active');
+        shiroCottonBall.style.transform = '';
+        shadowShiro.style.transform = '';
+        shiro.squishV = -0.18;
+        shiro.happyTimer = 2.0;
+        playSFX('pop');
+        for (let i = 0; i < 6; i++) {
+          spawnParticle(
+            262 + (Math.random() - 0.5) * 60,
+            150 + (Math.random() - 0.5) * 34,
+            i % 2 === 0 ? '☁️' : '✨',
+            '#ffffff',
+            2.4,
+            -1.8
+          );
+        }
+      }
+    } else {
+      shiroWrap.style.opacity = '1';
+      shiroCottonBall.classList.remove('active');
+      shadowShiro.style.transform = '';
+    }
+
+    // Shin-chan expressions (stay on normal base while waiting for snack or chewing so open/chewing mouth shows!)
+    let shinState = 'normal';
+    if (shin.dizzyTimer > 0) shinState = 'dizzy';
+    else if (!feedingSnack && shin.eatTimer <= 0 && shin.happyTimer > 0) shinState = 'happy';
+    else if (!feedingSnack && isSleep) shinState = 'sleep';
+    setSprite(shinSprites, shinState);
+    shinEyeSvg.classList.toggle('active', shinState === 'normal' && !isAnyIdleDuo);
+    if (shinActionMask) {
+      const showMask = unlocks.maskEquipped && getLevel() >= 5 && shinState === 'normal' && !isAnyIdleDuo;
+      shinActionMask.style.display = showMask ? '' : 'none';
+    }
+
+    // Shiro expressions
+    let shiroState = 'normal';
+    if (shiro.dizzyTimer > 0) {
+      shiroState = 'dizzy';
+    } else if (!feedingSnack && shiro.eatTimer <= 0 && shiro.happyTimer > 0) {
+      shiroState = Math.floor(now / 185) % 2 === 0 ? 'wag1' : 'wag2';
+    } else if (!feedingSnack && isSleep) {
+      shiroState = 'sleep';
+    }
+    setSprite(shiroSprites, shiroState);
+    shiroEyeSvg.classList.toggle('active', shiroState === 'normal' && !isAnyIdleDuo);
+    if (shiroCrownSvg) {
+      const showCrown = unlocks.crownEquipped && getLevel() >= 10 && shiroCottonTimer <= 0 && !isAnyIdleDuo && shiroState !== 'sleep' && shiroState !== 'dizzy';
+      shiroCrownSvg.classList.toggle('active', showCrown);
+    }
+
+    const cfg = EYE_CONFIG[currentTheme === 'crayon' ? 'crayon' : 'tv'];
+
+    // Open mouth ONLY for the character being fed; wavy ~ mouth while chewing!
+    const shinWaiting = feedingSnack === 'shin' && !isAnyIdleDuo && shinState === 'normal';
+    const shinChewing = shin.eatTimer > 0 && shinState === 'normal';
+    if (shinWaiting || shinChewing) {
+      shinOpenMouth.style.display = '';
+      if (shinChewing) {
+        shinMouthHole.style.display = 'none';
+        shinMouthTongue.style.display = 'none';
+        shinChewWave.style.display = '';
+        const mx = cfg.shinMouth.x;
+        const my = cfg.shinMouth.y + 1;
+        const amp = Math.sin(now * 0.022) * 5.5;
+        shinChewWave.setAttribute('d', `M ${mx - 16} ${my} Q ${mx - 8} ${(my - amp).toFixed(1)} ${mx} ${my} T ${mx + 16} ${my}`);
+      } else {
+        shinMouthHole.style.display = '';
+        shinMouthTongue.style.display = '';
+        shinChewWave.style.display = 'none';
+        shinMouthHole.setAttribute('rx', '10');
+        shinMouthHole.setAttribute('ry', '12');
+      }
+    } else {
+      shinOpenMouth.style.display = 'none';
+    }
+
+    const shiroWaiting = feedingSnack === 'shiro' && !isAnyIdleDuo && shiroState === 'normal';
+    const shiroChewing = shiro.eatTimer > 0 && shiroState === 'normal';
+    if (shiroWaiting || shiroChewing) {
+      shiroOpenMouth.style.display = '';
+      if (shiroChewing) {
+        shiroMouthHole.style.display = 'none';
+        shiroChewWave.style.display = '';
+        const mx = cfg.shiroMouth.x;
+        const my = cfg.shiroMouth.y - 3;
+        const amp = Math.sin(now * 0.024) * 4.5;
+        shiroChewWave.setAttribute('d', `M ${mx - 14} ${my} Q ${mx - 7} ${(my - amp).toFixed(1)} ${mx} ${my} T ${mx + 14} ${my}`);
+      } else {
+        shiroMouthHole.style.display = '';
+        shiroChewWave.style.display = 'none';
+        shiroMouthHole.setAttribute('rx', '10.5');
+        shiroMouthHole.setAttribute('ry', '8.5');
+      }
+    } else {
+      shiroOpenMouth.style.display = 'none';
+    }
+
+    // 360-degree smooth cursor eye-tracking + natural blink
+    if (now > nextBlinkTime) {
+      blinkPhase = 1.0;
+      nextBlinkTime = now + 2800 + Math.random() * 2800;
+    }
+    if (blinkPhase > 0) blinkPhase = Math.max(0, blinkPhase - dt * 9.5);
+    const blinkScaleY = blinkPhase > 0 ? Math.max(0.12, 1 - Math.sin(blinkPhase * Math.PI) * 0.92) : 1;
+
+    // Eye tracking target: follow the toy ball during ball play, otherwise follow global cursor!
+    let eyeTargetX = cursorScreenX;
+    let eyeTargetY = cursorScreenY;
+    if (ballState.phase === 'holding' || ballState.phase === 'aiming' || ballState.phase === 'flying') {
+      eyeTargetX = rect.left + (ballState.x / 390) * rect.width;
+      eyeTargetY = rect.top + (ballState.y / 260) * rect.height;
+    }
+
+    const shinRect = shinWrap.getBoundingClientRect();
+    const sdx = eyeTargetX - (shinRect.left + shinRect.width * 0.54);
+    const sdy = eyeTargetY - (shinRect.top + shinRect.height * 0.30);
+    const sa = Math.atan2(sdy, sdx);
+    const sd = Math.min(1, Math.hypot(sdx, sdy) / 140);
+    shinEyeOffX += (Math.cos(sa) * sd * 7.5 - shinEyeOffX) * Math.min(1, dt * 18);
+    shinEyeOffY += (Math.sin(sa) * sd * 6.5 - shinEyeOffY) * Math.min(1, dt * 18);
+
+    const applyShinEye = (iris, dot, base) => {
+      const ix = base.x + shinEyeOffX;
+      const iy = base.y + shinEyeOffY;
+      iris.setAttribute('cx', ix.toFixed(1));
+      iris.setAttribute('cy', iy.toFixed(1));
+      iris.setAttribute('transform', `translate(0, ${(iy * (1 - blinkScaleY)).toFixed(2)}) scale(1, ${blinkScaleY.toFixed(3)})`);
+      dot.setAttribute('cx', (ix + shinEyeOffX * 0.52).toFixed(1));
+      dot.setAttribute('cy', (iy + shinEyeOffY * 0.52).toFixed(1));
+      dot.setAttribute('transform', `translate(0, ${(iy * (1 - blinkScaleY)).toFixed(2)}) scale(1, ${blinkScaleY.toFixed(3)})`);
+    };
+    applyShinEye(shinIrisL, shinDotL, cfg.shinL);
+    applyShinEye(shinIrisR, shinDotR, cfg.shinR);
+
+    const shiroRect = shiroWrap.getBoundingClientRect();
+    const wdx = eyeTargetX - (shiroRect.left + shiroRect.width * 0.44);
+    const wdy = eyeTargetY - (shiroRect.top + shiroRect.height * 0.32);
+    const wa = Math.atan2(wdy, wdx);
+    const wd = Math.min(1, Math.hypot(wdx, wdy) / 140);
+    shiroEyeOffX += (Math.cos(wa) * wd * 9.0 - shiroEyeOffX) * Math.min(1, dt * 18);
+    shiroEyeOffY += (Math.sin(wa) * wd * 7.5 - shiroEyeOffY) * Math.min(1, dt * 18);
+
+    const applyShiroEye = (dot, base) => {
+      const ex = base.x + shiroEyeOffX;
+      const ey = base.y + shiroEyeOffY;
+      dot.setAttribute('cx', ex.toFixed(1));
+      dot.setAttribute('cy', ey.toFixed(1));
+      dot.setAttribute('transform', `translate(0, ${(ey * (1 - blinkScaleY)).toFixed(2)}) scale(1, ${blinkScaleY.toFixed(3)})`);
+    };
+    applyShiroEye(shiroDotL, cfg.shiroL);
+    applyShiroEye(shiroDotR, cfg.shiroR);
+
+    // User pure tiger-shark cursor (hidden while holding a snack or playing ball!)
+    const wantHand = (!feedingSnack && ballState.phase === 'idle' && (activeTarget || cheekHover || pinchTarget)) ? 1 : 0;
+    handOpacity += (wantHand - handOpacity) * Math.min(1, dt * 28);
+    handX += (handTargetX - handX) * Math.min(1, dt * 42);
+    handY += (handTargetY - handY) * Math.min(1, dt * 42);
+    handTilt *= Math.pow(0.84, dt * 60);
+
+    userHand.style.opacity = handOpacity.toFixed(3);
+    userHand.style.transform = `translate(${handX.toFixed(1)}px, ${handY.toFixed(1)}px) rotate(${handTilt.toFixed(1)}deg) scale(${(isHolding || pinchTarget) ? '1.06, 0.90' : '1, 1'})`;
+
+    updateParticles();
+    requestAnimationFrame(animate);
+  }
+
+  applyScale(currentScale);
+  applyTheme(currentTheme);
+  updateStatsUI();
+
+  // ==================== EASTER EGG 2: SILENT LATE-NIGHT BEDTIME NUDGE (1:00 - 5:00) ====================
+  const LATE_NIGHT_LINES = {
+    1: [
+      '已经一点啦，动感超人都去睡觉了，快关电脑~ 🥱',
+      '凌晨一点啦！小白都打哈欠了，快去钻被窝吧~ 💤',
+    ],
+    2: [
+      '呜哇已经两点了…动感超人都睡着了，快关电脑~ 🥱',
+      '两点啦！再熬夜会变成熊猫眼哦，快睡吧~ 💤',
+    ],
+    3: [
+      '凌晨三点啦！动感光波都要没电了，快去睡觉~ 🌙',
+      '已经三点咯，小白都蜷成团睡着啦，快歇歇吧~ 💤',
+    ],
+    4: [
+      '四点了还在亮着屏幕…小新眼睛睁不开啦，快睡觉~ 😴',
+      '凌晨四点啦，天都要亮了，快去睡个回笼觉~ 🌙',
+    ],
+    5: [
+      '已经五点快天亮啦！快关电脑去补个觉吧~ 🌅',
+      '五点啦！再不睡早饭都要赶不上吃巧克比了~ 🥱',
+    ],
+  };
+
+  let lastLateNightKey = null;
+
+  function triggerLateNightBedtime(hour) {
+    const h = Math.max(1, Math.min(5, hour));
+    const pool = LATE_NIGHT_LINES[h] || LATE_NIGHT_LINES[1];
+    const line = pool[Math.floor(Math.random() * pool.length)];
+
+    // Stay completely silent at night (no SFX), gently nudge into sleepy/yawn vibe
+    if (!isUserPriority() && agyState === 'idle') {
+      shin.squishV = 0.06;
+      shiro.squishV = 0.06;
+      lastInteractTime = performance.now() - 20000;
+      mode = 'sleep';
+    }
+    showBubble(line, 6200);
+    spawnParticle(126, 48, '🥱', '#8a99c0', 0.5, -0.9);
+    spawnParticle(292, 114, '💤', '#8a99c0', 0.5, -0.85);
+  }
+
+  function checkLateNightBedtime(isStartup = false) {
+    const d = new Date();
+    const hour = d.getHours();
+    const minute = d.getMinutes();
+    if (hour < 1 || hour > 5) return;
+
+    const dateKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}-${hour}`;
+    if (lastLateNightKey === dateKey) return;
+
+    // On startup during 1-5 AM, gently nudge once; otherwise trigger on the hour (within 0..8 min window if deferred)
+    if (!isStartup && minute > 8) return;
+    if (isUserPriority() || agyState === 'thinking' || agyState === 'working') return;
+
+    lastLateNightKey = dateKey;
+    triggerLateNightBedtime(hour);
+  }
+
+  setTimeout(() => checkLateNightBedtime(true), 4500);
+  setInterval(() => checkLateNightBedtime(false), 20000);
+
+  // ==================== EASTER EGG 3: DAILY FORTUNE SLIP ====================
+  const FORTUNE_STORAGE_KEY = 'shin_shiro_daily_fortune_v1';
+  const fortuneCard = document.getElementById('fortune-card');
+  const fortuneKind = document.getElementById('fortune-kind');
+  const fortuneGrade = document.getElementById('fortune-grade');
+  const fortuneYi = document.getElementById('fortune-yi');
+  const fortuneJi = document.getElementById('fortune-ji');
+  const fortuneText = document.getElementById('fortune-text');
+  const fortuneTag = document.getElementById('fortune-tag');
+
+  const REGULAR_FORTUNES = [
+    { grade: '巧克比大吉', yi: '吃巧克比', ji: '加班熬夜', text: '今天运气像刚拆开的新盒巧克比，说不定还能抽出闪卡哦~' },
+    { grade: '动感上上签', yi: '准点下班', ji: '内耗纠结', text: '动感光波哔哔哔！今天遇到的麻烦都会自动退散~' },
+    { grade: '摸鱼大吉', yi: '偷懒发呆', ji: '绷得太紧', text: '小新温馨提示：适当摸鱼 5 分钟，干活效率翻两倍嘿嘿~' },
+    { grade: '小白棉云吉', yi: '喝杯奶茶', ji: '忘记喝水', text: '像小白一样软绵绵地过今天吧，所有好事都会主动滚到你身边！' },
+    { grade: '康达姆中吉', yi: '听首喜欢的歌', ji: '委屈自己', text: '今天哪怕什么都不干，只要开开心心就已经满分啦~' },
+    { grade: '睡午觉吉', yi: '伸个大懒腰', ji: '久坐不动', text: '站起来晃一晃吧！连小白都知道趴久了要翻个身呢~' },
+    { grade: '好运加倍签', yi: '奖励自己小零食', ji: '错过晚饭', text: '今天适合吃点好吃的，烦恼交给明天的动感超人处理！' },
+    { grade: '春日部特吉', yi: '早点休息', ji: '胡思乱想', text: '大象~大象~你的鼻子怎么那么长~笑一下，今天就会很顺哦！' },
+    { grade: '松弛小吉', yi: '散步吹风', ji: '和自己较劲', text: '慢慢来也没关系，小新和小白一直蹲在桌面陪着你呢~' },
+    { grade: '元气满满签', yi: '夸夸自己', ji: '否定自己', text: '你今天已经超级棒啦，小白给你疯狂摇尾巴点赞！🐾' },
+  ];
+
+  let dailyFortuneCache = null;
+  try {
+    const savedFortune = JSON.parse(localStorage.getItem(FORTUNE_STORAGE_KEY) || 'null');
+    if (savedFortune && savedFortune.date === todayStr && savedFortune.item) {
+      dailyFortuneCache = savedFortune.item;
+    }
+  } catch (_) {}
+
+  let extraFortuneTips = [];
+
+  function pickRandomFortune(excludeText = '') {
+    const useExtra = extraFortuneTips.length > 0 && Math.random() < 0.26;
+    const pool = useExtra ? extraFortuneTips : REGULAR_FORTUNES;
+    const candidates = pool.filter((item) => item.text !== excludeText);
+    const list = candidates.length ? candidates : pool;
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  function renderFortuneCard(item, isTodayLocked) {
+    const isSweet = !!item.isSweet;
+    fortuneCard.classList.toggle('sweet', isSweet);
+    fortuneKind.textContent = isSweet
+      ? '💌 隐藏小纸条'
+      : (isTodayLocked ? '🎋 今日运势' : '🎋 小新语录');
+    fortuneGrade.textContent = item.grade;
+    fortuneYi.textContent = `宜：${item.yi}`;
+    fortuneJi.textContent = `忌：${item.ji}`;
+    fortuneText.textContent = item.text;
+    fortuneCard.classList.add('open');
+
+    wakeUp('shin');
+    shin.happyTimer = 2.2;
+    shiro.happyTimer = 2.2;
+    shin.squishV = -0.1;
+    shiro.squishV = -0.1;
+    playSFX(isSweet ? 'chime' : 'pop');
+    const sym = isSweet ? '💖' : '✨';
+    const col = isSweet ? '#ff6b93' : '#ffb703';
+    for (let i = 0; i < 5; i++) {
+      spawnParticle(110 + Math.random() * 170, 58 + Math.random() * 40, sym, col, 2.0, -1.7);
+    }
+  }
+
+  function openDailyFortune() {
+    if (!dailyFortuneCache) {
+      dailyFortuneCache = pickRandomFortune();
+      try {
+        localStorage.setItem(FORTUNE_STORAGE_KEY, JSON.stringify({
+          date: todayStr,
+          item: dailyFortuneCache,
+        }));
+      } catch (_) {}
+    }
+    updateMenuLabels();
+    renderFortuneCard(dailyFortuneCache, true);
+  }
+
+  function closeFortuneCard() {
+    fortuneCard.classList.remove('open');
+  }
+
+  document.getElementById('menu-fortune').addEventListener('click', () => {
+    contextMenu.classList.remove('open');
+    openDailyFortune();
+  });
+  document.getElementById('fortune-close').addEventListener('click', closeFortuneCard);
+  document.getElementById('fortune-done').addEventListener('click', closeFortuneCard);
+  document.getElementById('fortune-redraw').addEventListener('click', () => {
+    const next = pickRandomFortune(fortuneText.textContent);
+    renderFortuneCard(next, false);
+  });
+
+  updateMenuLabels();
+
+  // ==================== ANNUAL FEB 13 SPECIAL GIFT EASTER EGG ====================
+  const giftBox = document.getElementById('gift-box');
+  let feb13Announced = false;
+  let feb13PreviewOn = false;
+
+  function toggleFeb13Preview() {
+    feb13PreviewOn = !feb13PreviewOn;
+    feb13Announced = false;
+    checkFeb13Special();
+    if (!feb13PreviewOn) showBubble('已退出 2.13 彩蛋预览~', 1400);
+  }
+
+  function checkFeb13Special() {
+    const nowDate = new Date();
+    const isFeb13 = (nowDate.getMonth() === 1 && nowDate.getDate() === 13) || params.get('feb13') === '1' || feb13PreviewOn;
+    giftBox.classList.toggle('active', isFeb13);
+    if (isFeb13 && !feb13Announced) {
+      feb13Announced = true;
+      setTimeout(() => {
+        showBubble('今天有礼物', 5200);
+        spawnParticle(36, 195, '✨', '#ffb703', 1.6, -1.5);
+      }, 300);
+    }
+  }
+
+  giftBox.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    wakeUp('shin');
+    shin.squishV = -0.15;
+    shiro.squishV = -0.15;
+    shin.happyTimer = 3.5;
+    shiro.happyTimer = 3.5;
+    playSFX('chime');
+    showBubble('今天有礼物！送给你哒~ 🎁', 4200);
+    for (let i = 0; i < 8; i++) {
+      spawnParticle(24 + Math.random() * 60, 185, i % 2 === 0 ? '🎁' : '✨', '#ff7a90', 2.6, -2.2);
+    }
+  });
+
+  checkFeb13Special();
+  setInterval(checkFeb13Special, 60000);
+
+  // ==================== ELECTRON DESKTOP PET INTEGRATION ====================
+  if (window.electronPet) {
+    document.documentElement.classList.add('electron-mode');
+    document.body.classList.add('electron-mode');
+
+    // Global Windows desktop cursor tracking for eyes!
+    window.electronPet.onGlobalCursor((pt) => {
+      cursorScreenX = pt.x;
+      cursorScreenY = pt.y;
+    });
+
+    // Tray menu theme switching
+    window.electronPet.onSwitchTheme((theme) => {
+      applyTheme(theme);
+    });
+
+    // Live Antigravity lifecycle status events
+    if (window.electronPet.onAgyStatus) {
+      window.electronPet.onAgyStatus((status) => {
+        setAgyVisual(status);
+      });
+    }
+
+    // Live auto-located weather updates
+    if (window.electronPet.onWeather) {
+      window.electronPet.onWeather((weather) => {
+        applyWeather(weather);
+      });
+    }
+
+    // Load optional local-only fortune tips if local_tips.json exists
+    if (window.electronPet.getLocalTips) {
+      window.electronPet.getLocalTips().then((tips) => {
+        if (Array.isArray(tips)) extraFortuneTips = tips;
+      }).catch(() => {});
+    }
+
+    // Sync saved weather city preference
+    if (window.electronPet.getWeatherCity) {
+      window.electronPet.getWeatherCity().then((city) => {
+        selectedWeatherCity = city || null;
+        updateCityChips();
+      }).catch(() => {});
+    }
+
+    // Sync Windows auto-start state with tray & right-click menu
+    if (window.electronPet.getAutoStart) {
+      window.electronPet.getAutoStart().then((enabled) => {
+        autoStartEnabled = !!enabled;
+        updateMenuLabels();
+      }).catch(() => {});
+    }
+    if (window.electronPet.onAutoStartChanged) {
+      window.electronPet.onAutoStartChanged((enabled) => {
+        autoStartEnabled = !!enabled;
+        updateMenuLabels();
+      });
+    }
+
+    // Context menu quit button
+    const quitBtn = document.getElementById('menu-quit');
+    if (quitBtn) {
+      quitBtn.addEventListener('click', () => window.electronPet.quit());
+    }
+
+    // Smart transparent click-through: interactive zones capture mouse, empty space passes through
+    let lastIgnore = true;
+    function setMouseIgnore(ignore) {
+      if (ignore !== lastIgnore) {
+        lastIgnore = ignore;
+        window.electronPet.setIgnoreMouse(ignore);
+      }
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      if (isDragging || isHolding || pinchTarget || feedingSnack || ballState.phase === 'holding' || ballState.phase === 'aiming' || contextMenu.classList.contains('open') || fortuneCard.classList.contains('open') || cityCard.classList.contains('open')) {
+        setMouseIgnore(false);
+        return;
+      }
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const isInteractive = !!(el && (
+        el.closest('.hit-zone') ||
+        el.closest('#gift-box') ||
+        el.closest('#context-menu') ||
+        el.closest('#fortune-card') ||
+        el.closest('#city-card') ||
+        el.closest('#timer-pill')
+      ));
+      setMouseIgnore(!isInteractive);
+    });
+  }
+
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
